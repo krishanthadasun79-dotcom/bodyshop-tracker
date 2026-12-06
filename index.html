@@ -195,6 +195,9 @@ nav.tabbar {
 .vehicle.stage-mechanical { --due-stage-colour: #f1fbf4; }
 
 /* Vehicles converted from Front Office bookings use a deeper stage shade. */
+.vehicle-booking{background:#f1f7ff!important;border:1px solid #c8def5!important;border-left:4px solid #5a9edb!important;color:#17456e}
+.vehicle-booking .booking-label{display:inline-block;font-size:10px;font-weight:850;letter-spacing:.35px;color:#1b5b91;background:#d8eaff;border-radius:20px;padding:4px 7px;white-space:nowrap}
+.vehicle-booking .booking-meta{font-size:11px;line-height:1.4;color:#526b83;margin-top:5px}
 .vehicle.booking-converted{border-width:2px;box-shadow:inset 4px 0 0 rgba(23,37,54,.18)}
 .vehicle.booking-converted.stage-waiting{background:#d9e8f7;border-color:#8fb5d8}
 .vehicle.booking-converted.stage-green{background:#d4ead8;border-color:#8fbd9b}
@@ -319,12 +322,34 @@ function render(){
  if(vehicleStatFilter==='overdue') shown=shown.filter(isOverdue);
  else if(vehicleStatFilter==='inprogress') shown=shown.filter(v=>!isOverdue(v));
  shown.sort((a,b)=>String(b.arrival||'').localeCompare(String(a.arrival||'')));
+
+ // Include not-yet-converted future Front Office bookings for the selected worker.
+ // Booking workerIds use the "role|name" format; workers is retained as a fallback.
+ const workerBookings=worker?frontOfficeBookings.filter(b=>{
+  if(vehicles.some(v=>v.sourceBookingId===b.id))return false;
+  const ids=asArray(b.workerIds).map(String),names=asArray(b.workers).map(String);
+  if(!ids.some(id=>id.slice(id.indexOf('|')+1)===worker)&&!names.includes(worker))return false;
+  const dates=bookingScheduledDates(b).filter(d=>d>=today());
+  if(!dates.length)return false;
+  if(![b.reg,b.make,b.model].join(' ').toUpperCase().includes(q))return false;
+  if(deliveryDate&&!dates.includes(deliveryDate))return false;
+  return true;
+ }).sort((a,b)=>String(a.start||bookingScheduledDates(a)[0]||'').localeCompare(String(b.start||bookingScheduledDates(b)[0]||''))):[];
+
  $('totalCount').textContent=ongoing.length;
  $('activeCount').textContent=ongoing.filter(v=>!isOverdue(v)).length;
  $('overdueCount').textContent=ongoing.filter(isOverdue).length;
  ['totalCount','activeCount','overdueCount'].forEach((id,i)=>{const el=$(id).closest('.stat');el.setAttribute('role','button');el.setAttribute('tabindex','0');el.setAttribute('aria-pressed',String(vehicleStatFilter===['all','inprogress','overdue'][i]));});
  const list=$('vehicleList');
- list.innerHTML=shown.length?shown.map(v=>vehicleCard(v)).join(''):'<div class="empty"><strong>No vehicles found</strong>Try another vehicle filter or search.</div>';
+ const vehicleHtml=shown.map(v=>vehicleCard(v)).join('');
+ const bookingHtml=workerBookings.map(b=>{
+  const mm=bookingMakeModel(b),dates=bookingScheduledDates(b).filter(d=>d>=today());
+  const first=dates[0]||b.start||'',last=dates[dates.length-1]||first;
+  const dateLabel=first===last?first:`${first} to ${last}`;
+  const duration=Number(b.days)||dates.length||1;
+  return `<article class="vehicle vehicle-booking"><div class="vtop"><div class="reg">${escapeHtml(b.reg||'Vehicle')}</div><span class="booking-label">📅 BOOKING</span></div><div class="summarygrid"><div><span>Make</span><b>${escapeHtml(mm.make||'—')}</b></div><div><span>Model</span><b>${escapeHtml(mm.model||'—')}</b></div></div><div class="booking-meta">${escapeHtml(dateLabel)} · ${duration} working day(s)</div></article>`;
+ }).join('');
+ list.innerHTML=vehicleHtml+bookingHtml||(workerBookings.length?bookingHtml:'<div class="empty"><strong>No vehicles or bookings found</strong>Try another vehicle filter or search.</div>');
  renderCompleted();
 }
 function deliveredDateTime(v){
