@@ -65,6 +65,10 @@ The calculation engine returns an incomplete result when a measure cannot be cal
 ## Initial additive Firestore collection plan (not created by this foundation)
 
 - `employeeProfiles`
+- `employeeNumberIndex`
+- `employeeProfilePhotos`
+- `employeeJobRecords`
+- `employeeDelayAttributions`
 - `employeeMonthlyPerformance`
 - `employeeMonthlyCycles`
 - `employeeQualityIssues`
