@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10243b">
+<title>Employee Management · Bodyshop Tracker</title>
+<style>
+:root{--navy:#10243b;--pink:#b51f65;--bg:#f3f6fa;--ink:#172536;--muted:#66758a;--line:#dce4ed;--green:#e7f5ec;--red:#fff0f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--navy);color:#fff;padding:14px max(14px,calc((100vw - 1080px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+header strong{font-size:17px;letter-spacing:.2px}header small{display:block;color:#cbd6e2;font-size:11px}header a{color:#fff;text-decoration:none;border:1px solid #718196;border-radius:8px;padding:7px 10px;font-size:12px}
+main{max-width:1080px;margin:18px auto;padding:0 14px 32px}.panel{background:#fff;border:1px solid var(--line);border-radius:13px;padding:15px;margin-bottom:13px;box-shadow:0 2px 9px #10243b0a}
+h2{font-size:17px;margin:0 0 8px;color:var(--navy)}p{margin-top:0}.hint{color:var(--muted);font-size:12px}.status{padding:9px 11px;border-radius:8px;background:#edf3f8;color:#40536a;font-size:12px;margin:10px 0}.status.error{background:var(--red);color:#8b2635}.status.success{background:var(--green);color:#24643b}
+.auth{max-width:420px;margin:10vh auto}.auth label,.field label{display:block;font-size:12px;font-weight:700;margin:9px 0 4px}
+input,select{width:100%;min-height:39px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font:inherit;background:#fff;color:var(--ink)}
+button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:750;padding:9px 13px;cursor:pointer}button.secondary{background:#e8edf3;color:#304257}button:disabled{opacity:.55;cursor:wait}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:9px;margin-top:12px}
+.person{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;align-items:center;gap:10px;min-width:0}.avatar{width:48px;height:48px;border-radius:9px;background:#e8edf3;object-fit:cover;flex:none;display:grid;place-items:center;color:#52657a;font-weight:800}
+.person-info{min-width:0;flex:1}.person-info strong{display:block;overflow-wrap:anywhere}.person-info small{display:block;color:var(--muted);font-size:11px}.person button{padding:7px 9px;font-size:11px;flex:none}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.full{grid-column:1/-1}.checks{display:flex;gap:8px;flex-wrap:wrap;margin-top:5px}
+.check{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12px}.check input{width:16px;min-height:16px;margin:0;accent-color:var(--pink)}
+.preview{display:flex;align-items:center;gap:12px;margin-top:8px}.preview img{width:74px;height:74px;object-fit:cover;border-radius:10px;background:#e8edf3}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.hidden{display:none!important}
+@media(max-width:600px){main{margin:10px auto;padding:0 10px 24px}.grid{grid-template-columns:1fr}.full{grid-column:auto}header{padding:12px}header strong{font-size:15px}}
+</style>
+</head>
+<body>
+<header><div><strong>WORKSHOP EMPLOYEE MANAGEMENT</strong><small>Employee profiles · Management access only</small></div><a href="./index.html">Back to Tracker</a></header>
+<main>
+<section id="loginPanel" class="panel auth">
+<h2>Management sign in</h2><p class="hint">Use the existing Bodyshop Tracker owner account.</p>
+<form id="loginForm"><label for="email">Owner email</label><input id="email" type="email" value="krishanthadasun79@gmail.com" readonly><label for="password">Password</label><input id="password" type="password" required autocomplete="current-password"><div class="actions"><button id="loginBtn" type="submit">Sign in</button></div></form>
+<div id="loginStatus" class="status hidden"></div></section>
+<section id="appPanel" class="hidden">
+<div class="panel"><div class="toolbar"><div><h2>Employee directory</h2><p class="hint">Profiles are linked to the existing Tracker roster. One person can have multiple job categories.</p></div><button id="refreshBtn" class="secondary" type="button">Refresh</button></div>
+<div id="pageStatus" class="status">Loading the current Tracker roster…</div><div id="rosterList" class="roster"></div></div>
+<section id="editorPanel" class="panel hidden">
+<div class="toolbar"><div><h2 id="editorTitle">Employee profile</h2><p class="hint">Company employee number is entered by management and must be unique.</p></div><button id="closeEditorBtn" class="secondary" type="button">Close</button></div>
+<form id="profileForm"><div class="grid">
+<div class="field"><label for="employeeNumber">Company employee number *</label><input id="employeeNumber" required maxlength="60" autocomplete="off"></div>
+<div class="field"><label for="employeeName">Employee name *</label><input id="employeeName" required maxlength="80"></div>
+<div class="field full"><label>Job categories *</label><div id="categoryChecks" class="checks"></div></div>
+<div class="field"><label for="experienceYears">Completed experience years *</label><input id="experienceYears" type="number" min="0" step="1" required></div>
+<div class="field"><label for="experienceDate">Experience reference date *</label><input id="experienceDate" type="date" required><small class="hint">The system adds one completed year on each anniversary of this date.</small></div>
+<div class="field full"><label for="profilePhoto">Employee photo (optional)</label><input id="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp"><div class="preview"><img id="photoPreview" alt="Employee photo preview"><span id="photoHint" class="hint">Photo is resized and compressed before saving. No Firebase Storage upload is used.</span></div></div>
+<div class="field full"><label class="check"><input id="wallVisibility" type="checkbox" checked> Show this employee on the Meet the Team wall</label><small class="hint">Turning this off only hides the profile from Meet the Team. It does not affect scores, awards or history.</small></div>
+</div><div id="formStatus" class="status hidden"></div><div class="actions"><button id="saveProfileBtn" type="submit">Save employee profile</button><button id="cancelProfileBtn" class="secondary" type="button">Cancel</button></div></form>
+</section></section></main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="./employee-management/profile-model.js"></script>
+<script>
+(function(){
+"use strict";
+const OWNER_EMAIL="krishanthadasun79@gmail.com";
+const firebaseConfig={apiKey:"AIzaSyBru-9Tx7JQkxmtHH2xsTh8sqxZU-OFXI8",authDomain:"bodyshop-tracker-eac50.firebaseapp.com",projectId:"bodyshop-tracker-eac50",storageBucket:"bodyshop-tracker-eac50.firebasestorage.app",messagingSenderId:"544192469113",appId:"1:544192469113:web:74aae9e58879d080dadca8",measurementId:"G-7WECPZWDXK"};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore(),trackerRef=db.collection("privateTracker").doc("ownerData");
+const profilesRef=db.collection("employeeProfiles"),numbersRef=db.collection("employeeNumberIndex"),photosRef=db.collection("employeeProfilePhotos"),auditRef=db.collection("employeeAuditLogs");
+const $=id=>document.getElementById(id);
+const esc=value=>String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const categories=EmployeeManagementProfiles.VALID_CATEGORIES;
+let user=null,roster=[],profiles=[],photos={},selectedRoster=null,selectedProfile=null,existingPhotoUrl="",photoData=null;
+function status(id,message,type){const el=$(id);el.textContent=message;el.classList.remove("hidden","error","success");if(type)el.classList.add(type)}
+function clearStatus(id){$(id).classList.add("hidden")}
+function profileFor(entry){const keys=new Set(entry.identityKeys||[]);const matches=profiles.filter(p=>(p.identityKeys||[]).some(k=>keys.has(k)));return matches.length===1?matches[0]:null}
+function categoryLabel(key){return ({technician:"Technician",panelbeater:"Panel beater",painter:"Painter",detailer:"Detailer",tirealignment:"Tire / Wheel alignment"})[key]||key}
+function renderRoster(){
+ $("rosterList").innerHTML=roster.map(entry=>{
+  const profile=profileFor(entry),photo=profile&&photos[profile.employeeId],cats=(profile?.jobCategories||entry.jobCategories).map(categoryLabel).join(" · ");
+  const label=profile?"Employee No. "+esc(profile.employeeNumber||"Not entered"):"Profile setup needed";
+  const img=photo?.imageDataUrl?'<img class="avatar" src="'+photo.imageDataUrl+'" alt="">':'<div class="avatar">'+esc(entry.rosterName.slice(0,1).toUpperCase())+'</div>';
+  return '<article class="person">'+img+'<div class="person-info"><strong>'+esc(profile?.name||entry.rosterName)+'</strong><small>'+esc(cats)+'</small><small>'+label+'</small></div><button type="button" data-person="'+esc(entry.identityKey)+'">'+(profile?"Edit":"Set up")+'</button></article>';
+ }).join("");
+}
+function showEditor(entry,profile){
+ selectedRoster=entry;selectedProfile=profile||null;photoData=null;existingPhotoUrl=profile?.employeeId?photos[profile.employeeId]?.imageDataUrl||"":"";
+ $("editorTitle").textContent=profile?"Edit employee profile":"Set up employee profile";
+ $("employeeNumber").value=profile?.employeeNumber||"";$("employeeName").value=profile?.name||entry.rosterName;
+ $("experienceYears").value=Number.isInteger(profile?.experienceBaseYears)?profile.experienceBaseYears:0;
+ $("experienceDate").value=profile?.experienceReferenceDate||new Date().toISOString().slice(0,10);
+ $("wallVisibility").checked=profile?profile.wallVisibility!==false:true;$("profilePhoto").value="";
+ $("photoPreview").src=existingPhotoUrl||"";$("photoHint").textContent=existingPhotoUrl?"Existing employee photo. Choose a new image to replace it.":"No photo uploaded yet.";
+ $("categoryChecks").innerHTML=categories.map(key=>'<label class="check"><input type="checkbox" name="jobCategory" value="'+key+'" '+((profile?.jobCategories||entry.jobCategories).includes(key)?"checked":"")+'>'+categoryLabel(key)+'</label>').join("");
+ clearStatus("formStatus");$("editorPanel").classList.remove("hidden");$("editorPanel").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function selectedCategories(){return [...document.querySelectorAll('input[name="jobCategory"]:checked')].map(x=>x.value)}
+async function compressPhoto(file){
+ if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error("Choose a JPG, PNG or WebP image.");
+ const bitmap=await createImageBitmap(file),scale=Math.min(1,512/Math.max(bitmap.width,bitmap.height));
+ const width=Math.max(1,Math.round(bitmap.width*scale)),height=Math.max(1,Math.round(bitmap.height*scale));
+ const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,width,height);ctx.drawImage(bitmap,0,0,width,height);bitmap.close();
+ let quality=.82,data=canvas.toDataURL("image/jpeg",quality);
+ while(data.length>600*1024&&quality>.42){quality-=.07;data=canvas.toDataURL("image/jpeg",quality)}
+ if(data.length>650000)throw new Error("This photo is too large after compression. Please choose a smaller image.");
+ return {imageDataUrl:data,mimeType:"image/jpeg",width,height,byteLength:Math.floor((data.split(",")[1]||"").length*.75)};
+}
+$("profilePhoto").addEventListener("change",async()=>{
+ const file=$("profilePhoto").files[0];if(!file){photoData=null;$("photoPreview").src=existingPhotoUrl;return}
+ try{photoData=await compressPhoto(file);$("photoPreview").src=photoData.imageDataUrl;$("photoHint").textContent="Compressed photo ready to save."}
+ catch(err){photoData=null;$("profilePhoto").value="";status("formStatus",err.message,"error")}
+});
+async function loadData(){
+ status("pageStatus","Reading the current Tracker roster and employee profiles…");
+ const results=await Promise.all([trackerRef.get(),profilesRef.get(),photosRef.get()]);
+ if(!results[0].exists)throw new Error("The Tracker owner data document was not found.");
+ roster=EmployeeManagementProfiles.collectRosterEmployees(results[0].data().workers||{});
+ profiles=results[1].docs.map(d=>({employeeId:d.id,...d.data()}));photos={};
+ results[2].docs.forEach(d=>photos[d.id]=d.data());renderRoster();
+ status("pageStatus",roster.length+" current Tracker employees · "+profiles.length+" saved employee profiles. No Tracker roster or availability data has been changed.","success");
+}
+async function saveProfile(event){
+ event.preventDefault();
+ const input={employeeNumber:$("employeeNumber").value,name:$("employeeName").value,jobCategories:selectedCategories(),experienceBaseYears:Number($("experienceYears").value),experienceReferenceDate:$("experienceDate").value,wallVisibility:$("wallVisibility").checked,identityKeys:selectedRoster?.identityKeys||selectedProfile?.identityKeys||[]};
+ const validation=EmployeeManagementProfiles.validateProfile(input,profiles);
+ if(!validation.valid){status("formStatus",validation.errors.join(" "),"error");return}
+ const employeeId=selectedProfile?.employeeId||profilesRef.doc().id,now=new Date().toISOString(),actor=user;
+ const profileRef=profilesRef.doc(employeeId),numberKey=EmployeeManagementProfiles.employeeNumberDocumentId(input.employeeNumber),numberRef=numbersRef.doc(numberKey);
+ const oldNumberKey=selectedProfile?.employeeNumberKey||EmployeeManagementProfiles.employeeNumberDocumentId(selectedProfile?.employeeNumber||input.employeeNumber),oldNumberRef=numbersRef.doc(oldNumberKey);
+ const profileAuditDoc=auditRef.doc(),photoAuditDoc=photoData?auditRef.doc():null,oldProfile=selectedProfile||null;
+ const photoDocumentId=photoData?employeeId:(oldProfile?.photoDocumentId||null);
+ const record=EmployeeManagementProfiles.makeProfileRecord({...input,photoDocumentId,createdAt:oldProfile?.createdAt||now,createdBy:oldProfile?.createdBy||actor.uid,updatedBy:actor.uid,lastAuditId:profileAuditDoc.id},employeeId,now);
+ const before=oldProfile?{employeeNumber:oldProfile.employeeNumber,name:oldProfile.name,jobCategories:oldProfile.jobCategories,experienceBaseYears:oldProfile.experienceBaseYears,experienceReferenceDate:oldProfile.experienceReferenceDate,wallVisibility:oldProfile.wallVisibility}:null;
+ const after={employeeNumber:record.employeeNumber,name:record.name,jobCategories:record.jobCategories,experienceBaseYears:record.experienceBaseYears,experienceReferenceDate:record.experienceReferenceDate,wallVisibility:record.wallVisibility,photoDocumentId:record.photoDocumentId};
+ const audit={targetCollection:"employeeProfiles",targetId:employeeId,action:oldProfile?"profile-updated":"profile-created",actorUid:actor.uid,actorName:actor.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before,after};
+ const photoAudit=photoAuditDoc?{targetCollection:"employeeProfilePhotos",targetId:employeeId,action:"profile-photo-updated",actorUid:actor.uid,actorName:actor.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:{mimeType:photoData.mimeType,width:photoData.width,height:photoData.height,byteLength:photoData.byteLength}}:null;
+ $("saveProfileBtn").disabled=true;status("formStatus","Saving profile and audit history…");
+ try{
+  await db.runTransaction(async tx=>{
+   const results=await Promise.all([tx.get(profileRef),tx.get(numberRef)]);const profileSnap=results[0],numberSnap=results[1];
+   let oldNumberSnap=null;if(oldProfile&&oldNumberRef.path!==numberRef.path)oldNumberSnap=await tx.get(oldNumberRef);
+   if(oldProfile&&!profileSnap.exists)throw new Error("This profile no longer exists. Refresh the directory.");
+   if(!oldProfile&&profileSnap.exists)throw new Error("This employee profile ID is already in use.");
+   if(numberSnap.exists&&numberSnap.data().employeeId!==employeeId)throw new Error("That company employee number is already assigned.");
+   if(oldProfile&&oldNumberRef.path!==numberRef.path&&oldNumberSnap?.exists&&oldNumberSnap.data().employeeId===employeeId)tx.delete(oldNumberRef);
+   tx.set(numberRef,{employeeId,employeeNumber:record.employeeNumber,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   tx.set(profileRef,record);tx.set(profileAuditDoc,audit);
+   if(photoData&&photoAuditDoc){
+    tx.set(photosRef.doc(employeeId),{employeeId,imageDataUrl:photoData.imageDataUrl,mimeType:photoData.mimeType,width:photoData.width,height:photoData.height,byteLength:photoData.byteLength,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:actor.uid,lastAuditId:photoAuditDoc.id});
+    tx.set(photoAuditDoc,photoAudit);
+   }
+  });
+  status("formStatus","Employee profile saved. Existing Tracker records were not modified.","success");await loadData();$("editorPanel").classList.add("hidden");
+ }catch(err){status("formStatus",err.message||"Could not save the employee profile.","error")}
+ finally{$("saveProfileBtn").disabled=false}
+}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginBtn").disabled=true;status("loginStatus","Signing in…");try{await auth.signInWithEmailAndPassword(OWNER_EMAIL,$("password").value)}catch(err){status("loginStatus",err.message,"error")}finally{$("loginBtn").disabled=false}});
+auth.onAuthStateChanged(async current=>{
+ if(!current){user=null;$("loginPanel").classList.remove("hidden");$("appPanel").classList.add("hidden");return}
+ if(String(current.email||"").toLowerCase()!==OWNER_EMAIL){await auth.signOut();status("loginStatus","This page is restricted to the Tracker owner account.","error");return}
+ user=current;$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");
+ try{await loadData()}catch(err){status("pageStatus",err.message,"error")}
+});
+$("rosterList").addEventListener("click",e=>{
+ const btn=e.target.closest("button[data-person]");if(!btn)return;
+ const entry=roster.find(x=>x.identityKey===btn.dataset.person);if(!entry)return;
+ const matches=profiles.filter(p=>(p.identityKeys||[]).some(k=>(entry.identityKeys||[]).includes(k)));
+ if(matches.length>1){status("pageStatus","More than one profile is linked to this Tracker identity. Resolve the duplicate links before editing.","error");return}
+ showEditor(entry,matches[0]||null);
+});
+$("profileForm").addEventListener("submit",saveProfile);
+$("refreshBtn").addEventListener("click",()=>loadData().catch(err=>status("pageStatus",err.message,"error")));
+$("closeEditorBtn").addEventListener("click",()=>$("editorPanel").classList.add("hidden"));
+$("cancelProfileBtn").addEventListener("click",()=>$("editorPanel").classList.add("hidden"));
+})();
+</script></body></html>
