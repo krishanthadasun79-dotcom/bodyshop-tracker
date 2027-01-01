@@ -43,6 +43,27 @@ button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:
 <div class="field full"><label for="delayManagementRemarks">Management reason / remarks *</label><textarea id="delayManagementRemarks" rows="3"></textarea></div></div>
 <div id="delayReviewStatus" class="status hidden"></div><div class="actions"><button id="saveDelayReviewBtn" type="button">Save delay assessment</button><button id="cancelDelayReviewBtn" class="secondary" type="button">Cancel</button></div>
 </section>
+<div class="panel">
+<div class="toolbar"><div><h2>Monthly performance</h2><p class="hint">Enter hours and attendance inputs. KPIs and the 100-point score are calculated from the agreed rules.</p></div><div class="field"><label for="performanceMonth">Performance month</label><input id="performanceMonth" type="month"></div></div>
+<div id="monthlyStatus" class="status">Select a month to load performance inputs.</div>
+<div class="panel" style="background:#f8fafc">
+<h3>Management scoring settings</h3><p class="hint">Changes create a new effective-dated settings version. Earlier approved months keep their original settings snapshot.</p>
+<div class="grid">
+<div class="field"><label for="standardDailyHours">Standard daily hours</label><input id="standardDailyHours" type="number" min="0.25" step="0.25" value="8"></div>
+<div class="field"><label for="settingsEffectiveFrom">Effective from month</label><input id="settingsEffectiveFrom" type="month"></div>
+<div class="field"><label for="weightHoursSold">Hours Sold weight</label><input id="weightHoursSold" type="number" min="0" step="0.5" value="20"></div>
+<div class="field"><label for="weightEfficiency">Efficiency weight</label><input id="weightEfficiency" type="number" min="0" step="0.5" value="10"></div>
+<div class="field"><label for="weightUtilisation">Utilisation weight</label><input id="weightUtilisation" type="number" min="0" step="0.5" value="10"></div>
+<div class="field"><label for="weightProductivity">Productivity weight</label><input id="weightProductivity" type="number" min="0" step="0.5" value="10"></div>
+<div class="field"><label for="weightAttendance">Attendance weight</label><input id="weightAttendance" type="number" min="0" step="0.5" value="10"></div>
+<div class="field"><label for="weightOnTime">On-time completion weight</label><input id="weightOnTime" type="number" min="0" step="0.5" value="20"></div>
+<div class="field"><label for="weightQuality">Quality of work weight</label><input id="weightQuality" type="number" min="0" step="0.5" value="20"></div>
+</div><div id="weightsTotal" class="hint">Total weight: 100 / 100</div><button id="saveSettingsBtn" type="button" class="secondary">Save new scoring settings</button>
+</div>
+<div class="toolbar"><h3>Employee monthly inputs and calculated results</h3><button id="saveMonthlyInputsBtn" type="button">Save inputs and calculate</button></div>
+<div class="table-wrap" style="overflow-x:auto"><table id="monthlyTable" style="width:100%;border-collapse:collapse;min-width:1000px"><thead><tr><th>Employee</th><th>Hours sold</th><th>Actual hours worked</th><th>Available hours</th><th>Late arrivals</th><th>Attended days</th><th>Hours attended</th><th>Score / 100</th><th>Status</th></tr></thead><tbody id="monthlyTableBody"><tr><td colspan="9">Load a performance month to begin.</td></tr></tbody></table></div>
+<div id="monthlyRanking" class="roster"></div>
+</div>
 <section id="qualityReviewEditor" class="panel hidden">
 <div class="toolbar"><div><h2>Review quality issue</h2><p id="qualityReviewContext" class="hint"></p></div><button id="qualityReviewClose" class="secondary" type="button">Close</button></div>
 <div class="grid">
