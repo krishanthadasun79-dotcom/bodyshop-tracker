@@ -734,6 +734,195 @@ function renderCorrections(){
   return '<article class="person"><div class="person-info"><strong>'+esc(correction.performanceMonth)+' · '+esc(type)+' · '+esc(subject)+'</strong><small>Employees: '+esc(names||"None recorded")+'</small><small>'+esc(correction.reason||"No management remarks")+'</small><small>'+esc(state)+'</small></div>'+action+'</article>';
  }).join("");
 }
+async function openCorrectionReview(correctionId){
+ const correction=corrections.find(x=>x.id===correctionId);if(!correction||correction.status!=="Pending management approval")return;
+ $("performanceMonth").value=correction.performanceMonth;await loadMonthData();
+ selectedCorrection=corrections.find(x=>x.id===correctionId)||correction;
+ const names=(selectedCorrection.employeeIds||[]).map(id=>profiles.find(p=>p.employeeId===id)?.name||id);
+ const approved=new Set(selectedCorrection.approvedEmployeeIds||[]);
+ const remaining=names.filter((name,index)=>!approved.has(selectedCorrection.employeeIds[index]));
+ $("correctionReviewContext").textContent=selectedCorrection.performanceMonth+" · "+(selectedCorrection.sourceType||"quality")+" correction · "+(selectedCorrection.reason||"");
+ $("correctionProgress").textContent="Employees: "+names.join(", ")+" · Approved: "+approved.size+" / "+names.length+" · Next: "+(remaining[0]||"All employees complete");
+ $("correctionReviewRemarks").value="";
+ const canReject=approved.size===0;
+ $("rejectCorrectionBtn").disabled=!canReject;
+ $("approveCorrectionStepBtn").disabled=remaining.length===0;
+ clearStatus("correctionReviewStatus");
+ $("correctionReviewEditor").classList.remove("hidden");
+ $("correctionReviewEditor").scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function approveCorrectionStep(){
+ const correction=selectedCorrection;if(!correction)return;
+ const remarks=$("correctionReviewRemarks").value.trim();
+ if(!remarks){status("correctionReviewStatus","Management approval remarks are required.","error");return}
+ const correctionRef=correctionsRef.doc(correction.id),correctionSnap=await correctionRef.get();
+ if(!correctionSnap.exists||correctionSnap.data().status!=="Pending management approval"){status("correctionReviewStatus","This correction is no longer pending.","error");return}
+ const currentCorrection={id:correction.id,...correctionSnap.data()};
+ const approvedIds=currentCorrection.approvedEmployeeIds||[];
+ const employeeId=(currentCorrection.employeeIds||[]).find(id=>!approvedIds.includes(id));
+ if(!employeeId){status("correctionReviewStatus","All employees in this correction have already been processed.","error");return}
+ const base=latestPerformanceFor(employeeId);
+ if(!base||base.approvedSnapshot!==true){status("correctionReviewStatus","The original approved monthly performance snapshot for this employee was not found.","error");return}
+ const profile=profiles.find(p=>p.employeeId===employeeId);if(!profile){status("correctionReviewStatus","Employee profile not found.","error");return}
+ const month=currentCorrection.performanceMonth,sourceType=currentCorrection.sourceType||"quality";
+ const sourceId=currentCorrection.sourceRecordId||currentCorrection.qualityIssueId||currentCorrection.delayJobRecordId;
+ const batch=db.batch(),now=firebase.firestore.FieldValue.serverTimestamp();
+ const performanceAudit=auditRef.doc(),profileAudit=auditRef.doc(),correctionAudit=auditRef.doc();
+ let delayValues=Array.isArray(base.delayAttributions)?base.delayAttributions.slice():[];
+ let qualityValues=Array.isArray(base.qualityAttributions)?base.qualityAttributions.slice():[];
+ let attendanceSnapshot=Object.assign({},base.attendanceSnapshot||{});
+ let attendanceForScore=attendanceSnapshot;
+ let sourceDescription="";
+ if(sourceType==="quality"){
+  const sourceRef=qualityRef.doc(sourceId),sourceSnap=await sourceRef.get();
+  if(!sourceSnap.exists)throw new Error("The quality issue record no longer exists.");
+  const issue=sourceSnap.data(),sourceAudit=auditRef.doc();
+  let matched=0;
+  const updatedAttributions=(issue.attributions||[]).map(a=>{
+   if(a.employeeId!==employeeId)return a;
+   matched++;return {...a,approved:true};
+  });
+  if(!matched)throw new Error("No verified quality attribution exists for this employee.");
+  const newValues=updatedAttributions.filter(a=>a.employeeId===employeeId).map(a=>({...a,jobId:a.jobId||issue.sourceVehicleId,jobRecordId:a.jobRecordId||issue.sourceVehicleId,verified:true,approved:true}));
+  qualityValues=[...qualityValues,...newValues];
+  const remaining=(currentCorrection.employeeIds||[]).filter(id=>id!==employeeId&&!approvedIds.includes(id));
+  const finalStep=remaining.length===0;
+  const update={attributions:updatedAttributions,pendingScoreCorrection:!finalStep,
+   correctionStatus:finalStep?"Approved":"Pending management approval",correctionApprovedAt:finalStep?now:issue.correctionApprovedAt||null,
+   correctionApprovedBy:finalStep?user.uid:issue.correctionApprovedBy||null,lastAuditId:sourceAudit.id};
+  batch.update(sourceRef,update);
+  batch.set(sourceAudit,{targetCollection:"employeeQualityIssues",targetId:sourceId,action:"quality-score-correction-approved",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:issue,after:update});
+  sourceDescription="Quality issue "+sourceId;
+ }else if(sourceType==="delay"){
+  const jobId=currentCorrection.delayJobRecordId||sourceId,jobRef=jobRecordsRef.doc(jobId),jobSnap=await jobRef.get();
+  if(!jobSnap.exists)throw new Error("The delivered job snapshot no longer exists.");
+  const job=jobSnap.data(),delayDoc=delayAttributions.find(a=>a.jobRecordId===jobId&&a.employeeId===employeeId);
+  if(!delayDoc)throw new Error("The employee delay attribution record was not found.");
+  const delayRefDoc=delayRef.doc(delayDoc.id),delayAudit=auditRef.doc(),jobAudit=auditRef.doc();
+  const delayUpdate={approved:true,lastAuditId:delayAudit.id,correctionApprovedAt:now,correctionApprovedBy:user.uid};
+  batch.update(delayRefDoc,delayUpdate);
+  batch.set(delayAudit,{targetCollection:"employeeDelayAttributions",targetId:delayDoc.id,action:"delay-score-correction-approved",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:delayDoc,after:delayUpdate});
+  delayValues=[...delayValues,{...delayDoc,...delayUpdate}];
+  const approvedForJob=[...new Set([...(job.delayAssessment?.approvedEmployeeIds||[]),employeeId])];
+  const remaining=(currentCorrection.employeeIds||[]).filter(id=>!approvedForJob.includes(id));
+  const finalStep=remaining.length===0;
+  const assessment={...(job.delayAssessment||{}),approvedEmployeeIds:approvedForJob,pendingScoreCorrection:!finalStep,
+   correctionStatus:finalStep?"Approved":"Pending management approval",correctionApprovedAt:finalStep?now:job.delayAssessment?.correctionApprovedAt||null,
+   correctionApprovedBy:finalStep?user.uid:job.delayAssessment?.correctionApprovedBy||null};
+  const jobUpdate={delayAssessment:assessment,lastAuditId:jobAudit.id,updatedAt:now,updatedBy:user.uid};
+  batch.update(jobRef,jobUpdate);
+  batch.set(jobAudit,{targetCollection:"employeeJobRecords",targetId:jobId,action:"delay-score-correction-approved",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:job.delayAssessment||null,after:jobUpdate});
+  sourceDescription="Delivery job "+jobId;
+ }else if(sourceType==="attendance"){
+  const absenceRef=unauthorizedRef.doc(sourceId),absenceSnap=await absenceRef.get();
+  if(!absenceSnap.exists)throw new Error("The unauthorized absence record no longer exists.");
+  const absence=absenceSnap.data(),absenceAudit=auditRef.doc();
+  const absenceUpdate={approvedForScoring:true,pendingScoreCorrection:false,correctionStatus:"Approved",
+   correctionApprovedAt:now,correctionApprovedBy:user.uid,lastAuditId:absenceAudit.id,updatedAt:now,updatedBy:user.uid};
+  batch.update(absenceRef,absenceUpdate);
+  batch.set(absenceAudit,{targetCollection:"employeeUnauthorizedLeave",targetId:sourceId,action:"absence-score-correction-approved",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:absence,after:absenceUpdate});
+  const dates=[...new Set([...(attendanceSnapshot.unauthorizedAbsenceDates||[]),absence.date])].sort();
+  const parts=monthParts(month);
+  const calculated=EmployeeManagementEngine.calculateAttendance({year:parts.year,month:parts.month,
+   offDates:attendanceSnapshot.offDates||[],approvedLeaveDates:attendanceSnapshot.approvedLeaveDates||[],
+   unauthorizedAbsenceDates:dates,lateArrivals:Number(attendanceSnapshot.lateArrivals||0),
+   standardDailyHours:Number(attendanceSnapshot.standardDailyHours||base.standardDailyHoursSnapshot||8)});
+  attendanceSnapshot={...attendanceSnapshot,...calculated,unauthorizedAbsenceDates:dates};
+  attendanceForScore=calculated;sourceDescription="Unauthorized absence "+sourceId;
+ }else{throw new Error("Unsupported correction type: "+sourceType)}
+ const score=EmployeeManagementEngine.calculateMonthlyScore({
+  hoursSold:attendanceSnapshot.hoursSold,actualHoursWorked:attendanceSnapshot.actualHoursWorked,
+  availableHours:attendanceSnapshot.availableHours,attendance:attendanceForScore,eligibleJobs:base.eligibleJobs||[],
+  delayAttributions:delayValues,qualityAttributions:qualityValues,weights:base.weightsSnapshot||defaultWeights()
+ });
+ if(!score.complete)throw new Error("The revised score could not be completed: "+score.missing.join(", "));
+ const revisionNumber=(Number(base.revisionNumber)||1)+1;
+ const newPerformanceId=employeeId+"_"+month+"_r"+revisionNumber;
+ const newPerformanceRef=performanceRef.doc(newPerformanceId);
+ const existingRevision=await newPerformanceRef.get();
+ if(existingRevision.exists)throw new Error("This correction revision already exists. Refresh and inspect the latest record.");
+ const performanceRecord={employeeId:employeeId,performanceMonth:month,revisionNumber:revisionNumber,previousRevisionId:base.id,
+  correctionId:currentCorrection.id,correctionSourceType:sourceType,eligibleJobs:base.eligibleJobs||[],
+  delayAttributions:delayValues,qualityAttributions:qualityValues,attendanceSnapshot:attendanceSnapshot,
+  automaticMetrics:score.metrics,automaticPoints:score.points,automaticTotalScore:score.totalScore,
+  finalPoints:score.points,finalTotalScore:score.totalScore,managementAdjustments:base.managementAdjustments||[],
+  completionState:"Complete",status:"Approved (Corrected)",missing:[],weightsSnapshot:base.weightsSnapshot,
+  standardDailyHoursSnapshot:base.standardDailyHoursSnapshot,settingsSnapshot:base.settingsSnapshot,
+  approvedSnapshot:true,approvedAt:now,approvedBy:user.uid,awardType:base.awardType||null,awardReviewRequired:true,
+  createdAt:now,createdBy:user.uid,updatedAt:now,updatedBy:user.uid,lastAuditId:performanceAudit.id};
+ batch.set(newPerformanceRef,performanceRecord);
+ batch.set(performanceAudit,{targetCollection:"employeeMonthlyPerformance",targetId:newPerformanceId,action:"approved-month-performance-corrected",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:null,after:performanceRecord});
+ const profileRef=profilesRef.doc(employeeId),profileUpdate={latestApprovedMonthlyScore:score.totalScore,latestApprovedMonth:month,
+  updatedAt:now,updatedBy:user.uid,lastAuditId:profileAudit.id};
+ batch.update(profileRef,profileUpdate);
+ batch.set(profileAudit,{targetCollection:"employeeProfiles",targetId:employeeId,action:"latest-approved-score-corrected",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:{latestApprovedMonthlyScore:profile.latestApprovedMonthlyScore||null,
+   latestApprovedMonth:profile.latestApprovedMonth||null},after:profileUpdate});
+ const newApprovedIds=[...approvedIds,employeeId],allDone=newApprovedIds.length>=(currentCorrection.employeeIds||[]).length;
+ const newRevisionIds=[...(currentCorrection.revisedPerformanceIds||[]),newPerformanceId];
+ const correctionUpdate={approvedEmployeeIds:newApprovedIds,status:allDone?"Approved":"Pending management approval",
+  revisedPerformanceIds:newRevisionIds,awardReviewRequired:true,reviewRemarks:remarks,
+  reviewedAt:now,reviewedBy:user.uid,lastAuditId:correctionAudit.id};
+ batch.update(correctionRef,correctionUpdate);
+ batch.set(correctionAudit,{targetCollection:"employeeScoreCorrections",targetId:currentCorrection.id,
+  action:"score-correction-employee-approved",actorUid:user.uid,actorName:user.email||"Management",
+  timestamp:now,before:currentCorrection,after:correctionUpdate});
+ $("approveCorrectionStepBtn").disabled=true;
+ try{
+  await batch.commit();await loadData();await loadMonthData();
+  selectedCorrection=corrections.find(x=>x.id===currentCorrection.id)||null;
+  if(selectedCorrection&&selectedCorrection.status==="Pending management approval"){
+   const approved=new Set(selectedCorrection.approvedEmployeeIds||[]);
+   $("correctionProgress").textContent="Approved: "+approved.size+" / "+selectedCorrection.employeeIds.length+" · Remaining: "+selectedCorrection.employeeIds.filter(id=>!approved.has(id)).map(id=>profiles.find(p=>p.employeeId===id)?.name||id).join(", ");
+   status("correctionReviewStatus","Revised score saved for "+(profile.name||employeeId)+". Continue with the next employee. "+sourceDescription,"success");
+   $("approveCorrectionStepBtn").disabled=false;
+  }else{
+   $("correctionReviewEditor").classList.add("hidden");selectedCorrection=null;
+   status("approvalStatus","Score correction approved and revised monthly score saved. Gold/Silver award review is still required because the ranking may have changed.","success");
+  }
+ }catch(err){status("correctionReviewStatus",err.message||"Unable to approve this score correction.","error");$("approveCorrectionStepBtn").disabled=false}
+}
+async function rejectScoreCorrection(){
+ const correction=selectedCorrection;if(!correction)return;
+ const remarks=$("correctionReviewRemarks").value.trim();
+ if(!remarks){status("correctionReviewStatus","Management rejection remarks are required.","error");return}
+ if((correction.approvedEmployeeIds||[]).length){status("correctionReviewStatus","This correction has already been applied to one or more employees. Complete the remaining employee revisions instead of rejecting it.","error");return}
+ const correctionRef=correctionsRef.doc(correction.id),correctionAudit=auditRef.doc(),now=firebase.firestore.FieldValue.serverTimestamp();
+ const batch=db.batch(),sourceId=correction.sourceRecordId||correction.qualityIssueId||correction.delayJobRecordId;
+ if(correction.sourceType==="quality"){
+  const ref=qualityRef.doc(sourceId),snap=await ref.get();if(!snap.exists)throw new Error("Quality issue not found.");
+  const update={pendingScoreCorrection:false,correctionStatus:"Rejected",correctionRejectedAt:now,correctionRejectedBy:user.uid,lastAuditId:correctionAudit.id};
+  batch.update(ref,update);
+  batch.set(correctionAudit,{targetCollection:"employeeQualityIssues",targetId:sourceId,action:"quality-score-correction-rejected",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:snap.data(),after:update});
+ }else if(correction.sourceType==="delay"){
+  const ref=jobRecordsRef.doc(correction.delayJobRecordId||sourceId),snap=await ref.get();if(!snap.exists)throw new Error("Delivered job snapshot not found.");
+  const update={delayAssessment:{...(snap.data().delayAssessment||{}),pendingScoreCorrection:false,correctionStatus:"Rejected",correctionRejectedAt:now,correctionRejectedBy:user.uid},
+   updatedAt:now,updatedBy:user.uid,lastAuditId:correctionAudit.id};
+  batch.update(ref,update);
+  batch.set(correctionAudit,{targetCollection:"employeeJobRecords",targetId:ref.id,action:"delay-score-correction-rejected",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:snap.data(),after:update});
+ }else if(correction.sourceType==="attendance"){
+  const ref=unauthorizedRef.doc(sourceId),snap=await ref.get();if(!snap.exists)throw new Error("Unauthorized absence record not found.");
+  const update={pendingScoreCorrection:false,correctionStatus:"Rejected",correctionRejectedAt:now,correctionRejectedBy:user.uid,
+   lastAuditId:correctionAudit.id,updatedAt:now,updatedBy:user.uid};
+  batch.update(ref,update);
+  batch.set(correctionAudit,{targetCollection:"employeeUnauthorizedLeave",targetId:sourceId,action:"absence-score-correction-rejected",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:snap.data(),after:update});
+ }
+ const correctionUpdate={status:"Rejected",reviewRemarks:remarks,reviewedAt:now,reviewedBy:user.uid,lastAuditId:correctionAudit.id};
+ batch.update(correctionRef,correctionUpdate);
+ batch.set(auditRef.doc(),{targetCollection:"employeeScoreCorrections",targetId:correction.id,action:"score-correction-rejected",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:correction,after:correctionUpdate});
+ try{await batch.commit();$("correctionReviewEditor").classList.add("hidden");selectedCorrection=null;await loadData();await loadMonthData();
+  status("approvalStatus","Score correction rejected. The original approved score remains unchanged.","success")}
+ catch(err){status("correctionReviewStatus",err.message||"Unable to reject correction.","error")}
+}
 function renderQualityEmployees(selectedIds){
  const selected=new Set(selectedIds||[]);
  const target=$("qualityEmployeePicker");
