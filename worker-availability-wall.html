@@ -178,7 +178,7 @@ function workerEvents(person){
 const STAGE_ICON={"Waiting approval":"📝","Waiting Job card":"🗂️","Waiting Labor":"⏳","Tire change & Balance / Wheel alignment":"🛞","Mechanical repair in progress":"⚙️","Disassembling":"🪛","Panel Beating":"🔨","Preparation":"🧽","Painting":"🎨","Reassembly":"🔩","Detailing":"✨","Waiting for parts":"📦","QC":"✅","Job not done":"🚧","Delivered":"🚗"};
 const STAGE_WORKER_KEY={"Waiting approval":"technician","Waiting Job card":"technician","Waiting Labor":"technician","Tire change & Balance / Wheel alignment":"tirealignment","Mechanical repair in progress":"technician","Disassembling":"panelbeater","Panel Beating":"panelbeater","Panel beating":"panelbeater","Preparation":"painter","Painting":"painter","Reassembly":"panelbeater","Reassembling":"panelbeater","Detailing":"detailer","Waiting for parts":"technician","QC":"technician","Job not done":"technician","Delivered":"detailer"};
 let rotationTimer=null,rotationRunning=false,rotationPage="calendar",vehiclePageIndex=0,currentSlideIndex=0;
-let employeeProfiles=[],employeePhotos={},employeeAwards=[],publishedCycle=null,employeeUnauthorized=[];
+let employeeProfiles=[],employeePhotos={},employeeAwards=[],publishedCycle=null,employeeUnauthorized=[],employeeUnsubs=[];
 const CALENDAR_HOLD_MS=30000,VEHICLE_HOLD_MS=10000;
 const roleLabels={technician:"Technicians",panelbeater:"Panel beaters",painter:"Painters",detailer:"Detailers",tirealignment:"Tire change & Wheel alignment"};
 function dateLabel(value){const raw=dateOnly(value);if(!raw)return "—";const d=new Date(raw+"T00:00:00");return Number.isNaN(d.getTime())?raw:d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});}
@@ -305,7 +305,7 @@ function render(data){
  const days=28,endDate=new Date(startDate);endDate.setDate(endDate.getDate()+days-1);
  const monthLabel=d=>d.toLocaleDateString(undefined,{month:"long"}),startMonth=monthLabel(startDate),endMonth=monthLabel(endDate),startYear=startDate.getFullYear(),endYear=endDate.getFullYear();
  let heading;if(startMonth===endMonth&&startYear===endYear)heading=`${startMonth} ${startYear}`;else if(startYear===endYear)heading=`${startMonth} - ${endMonth} ${endYear}`;else heading=`${startMonth} ${startYear} - ${endMonth} ${endYear}`;
- $("monthLabel").textContent=heading;$("workerCount").textContent=`${roster.length} workers · 4-week rolling view`;
+ $("monthLabel").textContent=heading;$("monthLabel").dataset.calendarLabel=heading;$("workerCount").textContent=`${roster.length} workers · 4-week rolling view`;
  const calendar=$("calendar");calendar.style.setProperty("--days",days);calendar.style.setProperty("--workers",Math.max(roster.length,1));
  const dates=Array.from({length:days},(_,i)=>{const d=new Date(startDate);d.setDate(startDate.getDate()+i);return d;});
  const headers=dates.map(d=>{const wd=d.toLocaleDateString(undefined,{weekday:"short"}),monthStart=d.getDate()===1;return `<div class="day-head${monthStart?" month-start":""}"><small>${wd}</small><b>${d.getDate()}</b>${monthStart?`<em>${d.toLocaleDateString(undefined,{month:"short"})}</em>`:""}</div>`;}).join("");
@@ -320,7 +320,7 @@ function render(data){
  }).join("");
  calendar.style.gridTemplateRows=`34px repeat(${Math.max(roster.length,1)},minmax(0,1fr))`;
  calendar.innerHTML=`<div class="corner">WORKER / DATE</div>${headers}${body||'<div class="worker-cell">No workers found</div>'}`;
- renderVehicleSlides();if(rotationRunning&&rotationPage==="vehicle")showVehiclePage(vehiclePageIndex);else if(rotationPage==="calendar")showCalendar();
+ renderVehicleSlides();showSlideIndex(currentSlideIndex);if(rotationRunning)scheduleNext();
 }
 function showError(message){$("authError").textContent=message||""}
 $("authForm").addEventListener("submit",async e=>{
@@ -331,7 +331,8 @@ $("authForm").addEventListener("submit",async e=>{
 });
 auth.onAuthStateChanged(async user=>{
  if(unsubscribe){unsubscribe();unsubscribe=null}if(unsubscribeBookings){unsubscribeBookings();unsubscribeBookings=null}
- if(!user){$("authGate").classList.remove("hidden");$("cloudStatus").textContent="Sign in required";return}
+ employeeUnsubs.forEach(stop=>stop());employeeUnsubs=[];
+ if(!user){latestData=null;employeeProfiles=[];employeePhotos={};employeeAwards=[];publishedCycle=null;employeeUnauthorized=[];$("authGate").classList.remove("hidden");$("cloudStatus").textContent="Sign in required";return}
  if(user.email!==OWNER_EMAIL||!user.emailVerified){await auth.signOut();showError(user.emailVerified?"This account is not authorized.":"Verify the owner email before signing in.");return}
  $("authGate").classList.add("hidden");$("cloudStatus").textContent="Listening for live updates…";
  unsubscribe=doc.onSnapshot(snapshot=>{
@@ -343,6 +344,14 @@ auth.onAuthStateChanged(async user=>{
   if(latestData)render(latestData);
   $("cloudStatus").textContent="LIVE · Tracker + Bookings";
  },err=>{$("cloudStatus").textContent="Booking sync error";console.error(err)});
+ employeeUnsubs.push(employeeProfilesRef.onSnapshot(snapshot=>{employeeProfiles=snapshot.docs.map(d=>({employeeId:d.id,...d.data()}));if(latestData)render(latestData)},err=>console.error(err)));
+ employeeUnsubs.push(employeePhotosRef.onSnapshot(snapshot=>{employeePhotos={};snapshot.docs.forEach(d=>employeePhotos[d.id]=d.data());if(latestData)render(latestData)},err=>console.error(err)));
+ employeeUnsubs.push(employeeAwardsRef.onSnapshot(snapshot=>{employeeAwards=snapshot.docs.map(d=>({id:d.id,...d.data()}));if(latestData)render(latestData)},err=>console.error(err)));
+ employeeUnsubs.push(employeeCyclesRef.onSnapshot(snapshot=>{
+  const published=snapshot.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.status==="Published").sort((a,b)=>(b.publishedAt?.toMillis?.()||0)-(a.publishedAt?.toMillis?.()||0));
+  publishedCycle=published[0]||null;if(latestData)render(latestData);
+ },err=>console.error(err)));
+ employeeUnsubs.push(employeeUnauthorizedRef.onSnapshot(snapshot=>{employeeUnauthorized=snapshot.docs.map(d=>({id:d.id,...d.data()}));if(latestData)render(latestData)},err=>console.error(err)));
 });
 // Recalculate the rolling date window every minute so it advances automatically at midnight.
 setInterval(()=>{if(latestData)render(latestData)},60*1000);
