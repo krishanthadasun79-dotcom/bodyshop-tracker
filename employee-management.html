@@ -71,7 +71,7 @@ button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:
 </div>
 <div class="toolbar"><h3>Employee monthly inputs and calculated results</h3><button id="saveMonthlyInputsBtn" type="button">Save inputs and calculate</button></div>
 <div class="table-wrap" style="overflow-x:auto"><table id="monthlyTable" style="width:100%;border-collapse:collapse;min-width:1000px"><thead><tr><th>Employee</th><th>Hours sold</th><th>Actual hours worked</th><th>Available hours</th><th>Late arrivals</th><th>Attended days</th><th>Hours attended</th><th>Score / 100</th><th>Status</th></tr></thead><tbody id="monthlyTableBody"><tr><td colspan="9">Load a performance month to begin.</td></tr></tbody></table></div>
-<div id="monthlyRanking" class="roster"></div>
+<div id="monthlyRanking" class="roster"></div><div class="actions"><button id="approveMonthlyBtn" type="button" disabled>Approve monthly results</button><button id="publishMonthlyBtn" type="button" class="secondary" disabled>Publish to wall</button></div><div id="approvalStatus" class="status hidden"></div>
 </div>
 <section id="qualityReviewEditor" class="panel hidden">
 <div class="toolbar"><div><h2>Review quality issue</h2><p id="qualityReviewContext" class="hint"></p></div><button id="qualityReviewClose" class="secondary" type="button">Close</button></div>
