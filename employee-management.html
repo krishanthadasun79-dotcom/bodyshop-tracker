@@ -36,7 +36,7 @@ button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:
 <div class="toolbar"><div><h2 id="editorTitle">Employee profile</h2><p class="hint">Company employee number is entered by management and must be unique.</p></div><button id="closeEditorBtn" class="secondary" type="button">Close</button></div>
 <form id="profileForm"><div class="grid">
 <div class="field"><label for="employeeNumber">Company employee number *</label><input id="employeeNumber" required maxlength="60" autocomplete="off"></div>
-<div class="field"><label for="employeeName">Employee name *</label><input id="employeeName" required maxlength="80"></div>
+<div class="field"><label for="employeeName">Employee name (from Tracker roster)</label><input id="employeeName" readonly required maxlength="80"></div>
 <div class="field full"><label>Job categories *</label><div id="categoryChecks" class="checks"></div></div>
 <div class="field"><label for="experienceYears">Completed experience years *</label><input id="experienceYears" type="number" min="0" step="1" required></div>
 <div class="field"><label for="experienceDate">Experience reference date *</label><input id="experienceDate" type="date" required><small class="hint">The system adds one completed year on each anniversary of this date.</small></div>
