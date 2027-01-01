@@ -68,3 +68,8 @@ The correction request is intentionally not auto-approved and does not overwrite
 The owner console can now sync successfully Delivered vehicles into immutable `employeeJobRecords` snapshots. Each snapshot stores the original expected delivery date/time, actual Delivered-stage date/time, original delivery month, employee assignments and delay-review status. Re-running sync does not overwrite existing snapshots.
 
 Late jobs require management classification as employee-related (100%), mixed (50%) or external-only (0%). Every selected responsible employee receives the full weight. A late job classified after its month is Approved or Published creates a pending score-correction request; the attribution remains excluded from scoring until that correction is approved. Jobs with no expected delivery date remain flagged for management resolution and are not silently treated as on-time.
+
+
+## Approved-month score corrections
+
+Management can review a pending quality, delivery-delay or attendance correction. Approval is applied one employee at a time, with mandatory remarks, and creates a new immutable approved monthly performance revision. The original approved performance record remains unchanged. Source records, correction progress, new score revisions and profile latest-score changes all receive audit entries. Completed corrections are flagged for a separate Gold/Silver award review; existing award stars are not silently changed.
