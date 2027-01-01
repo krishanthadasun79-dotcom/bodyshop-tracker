@@ -152,12 +152,14 @@
 
     const byJob = new Map();
     (Array.isArray(attributions) ? attributions : []).forEach(function (item) {
-      if (!item || !ids.has(item.jobId)) return;
+      if (!item) return;
+      const jobId = item.jobId || item.jobRecordId || item.sourceVehicleId;
+      if (!ids.has(jobId)) return;
       if (opts.requireVerified && item.verified !== true) return;
       if (opts.requireApproved && item.approved !== true) return;
       const weight = item.weight;
       if (weight !== 0 && weight !== 0.5 && weight !== 1) return;
-      byJob.set(item.jobId, Math.max(byJob.get(item.jobId) || 0, weight));
+      byJob.set(jobId, Math.max(byJob.get(jobId) || 0, weight));
     });
 
     let weightedJobs = 0;
