@@ -248,25 +248,42 @@ async function saveDelayAssessment(){
  if(!remarks){status("delayReviewStatus","Management reason is required.","error");return}
  if(classification!=="external-only"&&!selected.length){status("delayReviewStatus","Select one or more responsible employees, or choose External-only.","error");return}
  const weight=classification==="employee-related"?1:classification==="mixed"?0.5:0;
- const jobRef=jobRecordsRef.doc(job.id),jobAudit=auditRef.doc();
+ const jobRef=jobRecordsRef.doc(job.id),jobAudit=auditRef.doc(),cycleRef=cyclesRef.doc(job.performanceMonth);
+ const correctionRef=correctionsRef.doc(),correctionAudit=auditRef.doc();
  const attributionDocs=selected.map(profile=>({ref:delayRef.doc(),audit:auditRef.doc(),profile}));
- const button=$("saveDelayReviewBtn");button.disabled=true;status("delayReviewStatus","Saving delay assessment and audit records…");
+ const button=$("saveDelayReviewBtn");button.disabled=true;status("delayReviewStatus","Checking month approval and saving delay assessment…");
  try{
   await db.runTransaction(async tx=>{
-   const snap=await tx.get(jobRef);if(!snap.exists)throw new Error("This job snapshot no longer exists.");
+   const reads=await Promise.all([tx.get(jobRef),tx.get(cycleRef)]);
+   const snap=reads[0],cycleSnap=reads[1];
+   if(!snap.exists)throw new Error("This job snapshot no longer exists.");
    const current=snap.data();if(current.delayReviewStatus!=="Pending review")throw new Error("This delay has already been reviewed.");
-   const assessment={classification:classification,weight:weight,reason:remarks,employeeIds:selected.map(p=>p.employeeId),reviewedBy:user.uid,reviewedAt:firebase.firestore.FieldValue.serverTimestamp()};
+   const cycleStatus=cycleSnap.exists?cycleSnap.data().status:"Pending Inputs";
+   const approvedMonth=cycleStatus==="Approved"||cycleStatus==="Published";
+   const pendingCorrection=approvedMonth&&selected.length>0;
+   const assessment={classification:classification,weight:weight,reason:remarks,employeeIds:selected.map(p=>p.employeeId),
+    reviewedBy:user.uid,reviewedAt:firebase.firestore.FieldValue.serverTimestamp(),pendingScoreCorrection:pendingCorrection,
+    correctionStatus:pendingCorrection?"Pending management approval":null};
    const updated={delayAssessment:assessment,delayReviewStatus:"Reviewed",updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid,lastAuditId:jobAudit.id};
    tx.update(jobRef,updated);
    tx.set(jobAudit,{targetCollection:"employeeJobRecords",targetId:job.id,action:"delay-assessment-reviewed",actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:current.delayAssessment||null,after:updated});
    attributionDocs.forEach(item=>{
     const record={jobId:job.sourceVehicleId,jobRecordId:job.id,employeeId:item.profile.employeeId,employeeName:item.profile.name,
-     performanceMonth:job.performanceMonth,classification:classification,weight:weight,approved:true,reviewedBy:user.uid,
+     performanceMonth:job.performanceMonth,classification:classification,weight:weight,approved:!approvedMonth,reviewedBy:user.uid,
      reviewedAt:firebase.firestore.FieldValue.serverTimestamp(),reason:remarks,lastAuditId:item.audit.id};
     tx.set(item.ref,record);
     tx.set(item.audit,{targetCollection:"employeeDelayAttributions",targetId:item.ref.id,action:"delay-attribution-created",
      actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:record});
    });
+   if(pendingCorrection){
+    const correctionData={sourceType:"delay",sourceRecordId:job.id,delayJobRecordId:job.id,performanceMonth:job.performanceMonth,
+     employeeIds:selected.map(p=>p.employeeId),reason:remarks,status:"Pending management approval",
+     createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,lastAuditId:correctionAudit.id};
+    tx.set(correctionRef,correctionData);
+    tx.set(correctionAudit,{targetCollection:"employeeScoreCorrections",targetId:correctionRef.id,
+     action:"score-correction-requested",actorUid:user.uid,actorName:user.email||"Management",
+     timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:correctionData});
+   }
   });
   $("delayReviewEditor").classList.add("hidden");selectedDelayJob=null;await loadData();
  }catch(err){status("delayReviewStatus",err.message||"Unable to save delay assessment.","error")}
