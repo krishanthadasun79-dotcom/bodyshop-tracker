@@ -163,7 +163,7 @@ async function syncDeliveredJobs(){
   for(const vehicle of candidates){
    const actual=getDeliveredStageDate(vehicle);
    if(!actual||!String(actual).slice(0,7).match(/^\d{4}-\d{2}$/)){skipped.push(String(vehicle.registration||vehicle.id)+" (missing Delivered date)");continue}
-   const expected=String(vehicle.delivery||"");
+   const expected=String(vehicle.originalExpectedDeliveryAt||vehicle.delivery||"");
    const actualMs=Date.parse(actual),expectedMs=expected?Date.parse(expected):NaN;
    const isLate=Number.isFinite(expectedMs)&&Number.isFinite(actualMs)&&actualMs>expectedMs;
    const employeeIdsByCategory={},identityKeysByCategory={},unmappedWorkerKeys=[];
@@ -181,6 +181,7 @@ async function syncDeliveredJobs(){
    const record={
     sourceVehicleId:String(vehicle.id),jobCardNumber:String(vehicle.jobcard||""),registration:String(vehicle.registration||""),
     make:String(vehicle.make||""),model:String(vehicle.model||""),originalExpectedDeliveryAt:expected||null,
+    currentExpectedDeliveryAt:String(vehicle.delivery||"")||null,dateRevisionHistory:Array.isArray(vehicle.deliveryDateHistory)?vehicle.deliveryDateHistory:[],
     actualDeliveredAt:actual,performanceMonth:performanceMonth,deliveryStatus:"Delivered",eligibleForScoring:true,
     employeeIdsByCategory:employeeIdsByCategory,trackerIdentityKeysByCategory:identityKeysByCategory,
     employeeIds:employeeIds,unmappedWorkerKeys:unmappedWorkerKeys,
