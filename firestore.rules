@@ -181,13 +181,15 @@ service cloud.firestore {
 
     match /employeeMonthlyCycles/{monthId} {
       allow read: if isOwner();
-      allow create: if isOwner() && hasEmployeeAudit("employeeMonthlyCycles", monthId);
+      allow create: if isOwner()
+        && request.resource.data.status in ["Pending Inputs", "Ready for Review"]
+        && hasEmployeeAudit("employeeMonthlyCycles", monthId);
       allow update: if isOwner()
         && hasEmployeeAudit("employeeMonthlyCycles", monthId)
         && (
-          (resource.data.status != "Approved"
-            && resource.data.status != "Published"
-            && request.resource.data.status in ["Pending Inputs", "Ready for Review", "Approved"])
+          (resource.data.status in ["Pending Inputs", "Ready for Review"]
+            && request.resource.data.status in ["Pending Inputs", "Ready for Review"])
+          || (resource.data.status == "Ready for Review" && request.resource.data.status == "Approved")
           || (resource.data.status == "Approved" && request.resource.data.status == "Published")
         );
       allow delete: if false;
