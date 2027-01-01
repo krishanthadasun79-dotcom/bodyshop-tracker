@@ -116,3 +116,62 @@ test("employee-related delay and quality attributions are evaluated per employee
   assert.equal(oneEmployee.rate, 50);
   assert.equal(secondEmployee.rate, 50);
 });
+
+test("delay and quality score boundaries follow the agreed 0, below-50, 50-to-75, above-75 bands", () => {
+  const jobs = ["j1", "j2", "j3", "j4"];
+  function issuePoints(weightedCount) {
+    const attributions = jobs.slice(0, weightedCount).map(jobId => ({
+      jobId, weight: 1, approved: true, verified: true
+    }));
+    const attendance = engine.calculateAttendance({ year: 2027, month: 1, lateArrivals: 0 });
+    const result = engine.calculateMonthlyScore({
+      hoursSold: 100,
+      actualHoursWorked: 100,
+      availableHours: 176,
+      attendance,
+      eligibleJobs: jobs,
+      delayAttributions: attributions,
+      qualityAttributions: attributions
+    });
+    return result;
+  }
+  assert.equal(issuePoints(0).points.onTime, 20);
+  assert.equal(issuePoints(1).points.onTime, 10);
+  assert.equal(issuePoints(2).points.onTime, 5);
+  assert.equal(issuePoints(3).points.onTime, 5);
+  assert.equal(engine.weightedJobRate(jobs, jobs.map(jobId => ({jobId, weight: 1, approved: true})), {requireApproved:true}).rate, 100);
+  const full = issuePoints(4);
+  assert.equal(full.points.onTime, 0);
+  assert.equal(full.points.quality, 0);
+});
+
+test("attendance scoring changes at the 50 percent issue-rate boundary", () => {
+  const jobs = ["j1"];
+  const attendance = rate => ({
+    scheduledWorkingDays: 10,
+    attendanceIssueRate: rate,
+    hoursAttended: 80
+  });
+  const base = rate => engine.calculateMonthlyScore({
+    hoursSold: 100, actualHoursWorked: 80, availableHours: 176,
+    attendance: attendance(rate), eligibleJobs: jobs,
+    delayAttributions: [], qualityAttributions: []
+  }).points.attendance;
+  assert.equal(base(0), 10);
+  assert.equal(base(49.99), 5);
+  assert.equal(base(50), 0);
+  assert.equal(base(100), 0);
+});
+
+test("Hours Sold threshold boundaries are inclusive at 70 and 120", () => {
+  const attendance = engine.calculateAttendance({ year: 2027, month: 1, lateArrivals: 0 });
+  const score = value => engine.calculateMonthlyScore({
+    hoursSold: value, actualHoursWorked: 100, availableHours: 176,
+    attendance, eligibleJobs: ["j1"],
+    delayAttributions: [], qualityAttributions: []
+  }).points.hoursSold;
+  assert.equal(score(69.99), 10);
+  assert.equal(score(70), 15);
+  assert.equal(score(119.99), 15);
+  assert.equal(score(120), 20);
+});
