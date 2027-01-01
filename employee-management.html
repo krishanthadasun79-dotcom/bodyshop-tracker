@@ -382,7 +382,7 @@ async function saveQualityDecision(decision){
    let update;
    if(decision==="verify"){
     const attributions=selected.map(item=>({
-     jobId:issue.sourceVehicleId,employeeId:item.profile.employeeId,employeeName:item.profile.name,
+     jobId:issue.sourceVehicleId,jobRecordId:issue.sourceVehicleId,employeeId:item.profile.employeeId,employeeName:item.profile.name,
      jobCategory:item.jobCategory,classification:classification,weight:weight,
      verified:true,approved:!approvedMonth,managementRemarks:remarks
     }));
