@@ -122,8 +122,9 @@ function renderRoster(){
   const profile=profileFor(entry),photo=profile&&photos[profile.employeeId],cats=(profile?.jobCategories||entry.jobCategories).map(categoryLabel).join(" · ");
   const years=profile?EmployeeManagementProfiles.calculateCompletedExperienceYears(profile.experienceBaseYears,profile.experienceReferenceDate,new Date().toISOString().slice(0,10)):null;
   const label=profile?"Employee No. "+esc(profile.employeeNumber||"Not entered")+" · "+years+" years experience":"Profile setup needed";
+  const awards=profile?"Latest approved score: "+esc(profile.latestApprovedMonthlyScore??"—")+" · Gold ★ "+Number(profile.cumulativeGoldStars||0)+" · Silver ★ "+Number(profile.cumulativeSilverStars||0):"";
   const img=photo?.imageDataUrl?'<img class="avatar" src="'+photo.imageDataUrl+'" alt="">':'<div class="avatar">'+esc(entry.rosterName.slice(0,1).toUpperCase())+'</div>';
-  return '<article class="person">'+img+'<div class="person-info"><strong>'+esc(profile?.name||entry.rosterName)+'</strong><small>'+esc(cats)+'</small><small>'+label+'</small></div><button type="button" data-person="'+esc(entry.identityKey)+'">'+(profile?"Edit":"Set up")+'</button></article>';
+  return '<article class="person">'+img+'<div class="person-info"><strong>'+esc(profile?.name||entry.rosterName)+'</strong><small>'+esc(cats)+'</small><small>'+label+'</small><small>'+awards+'</small></div><button type="button" data-person="'+esc(entry.identityKey)+'">'+(profile?"Edit":"Set up")+'</button></article>';
  }).join("");
 }
 function showEditor(entry,profile){
