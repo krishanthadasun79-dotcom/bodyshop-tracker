@@ -20,7 +20,7 @@ button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:
 .check{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12px}.check input{width:16px;min-height:16px;margin:0;accent-color:var(--pink)}
 .preview{display:flex;align-items:center;gap:12px;margin-top:8px}.preview img{width:74px;height:74px;object-fit:cover;border-radius:10px;background:#e8edf3}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.hidden{display:none!important}
 @media(max-width:600px){main{margin:10px auto;padding:0 10px 24px}.grid{grid-template-columns:1fr}.full{grid-column:auto}header{padding:12px}header strong{font-size:15px}}
-</style>
+.field textarea{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:9px 10px;font:inherit;background:#fff;color:var(--ink);resize:vertical}.quality-employee-row{display:grid;grid-template-columns:minmax(130px,1fr) minmax(130px,1fr);gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:7px 9px}.quality-employee-row label{display:flex;align-items:center;gap:7px;font-size:12px}.quality-employee-row input{width:16px;min-height:16px;margin:0}.quality-employee-row select{min-height:32px;font-size:11px}</style>
 </head>
 <body>
 <header><div><strong>WORKSHOP EMPLOYEE MANAGEMENT</strong><small>Employee profiles · Management access only</small></div><a href="./index.html">Back to Tracker</a></header>
@@ -125,6 +125,127 @@ async function loadData(){
  renderRoster();renderQualityIssues();
  status("pageStatus",roster.length+" current Tracker employees · "+profiles.length+" saved employee profiles. No Tracker roster or availability data has been changed.","success");
  renderQualityManagementStatus();
+}
+function renderQualityManagementStatus(){
+ const pending=qualityIssues.filter(x=>x.status==="Pending verification").length;
+ const correctionsPending=corrections.filter(x=>x.status==="Pending management approval").length;
+ status("qualityManagementStatus",pending+" issue(s) awaiting verification · "+correctionsPending+" approved-month score correction(s) awaiting management approval.",pending?"":"success");
+}
+function renderQualityIssues(){
+ const target=$("qualityManagementList");if(!target)return;
+ if(!qualityIssues.length){target.innerHTML='<p class="hint">No quality issues have been submitted by Front Office.</p>';renderQualityManagementStatus();return}
+ target.innerHTML=qualityIssues.slice().sort((a,b)=>String(b.reportedAt||"").localeCompare(String(a.reportedAt||""))).map(issue=>{
+  const pending=issue.status==="Pending verification";
+  const correction=issue.pendingScoreCorrection?" · Score correction pending":"";
+  const action=pending?'<button type="button" data-review-quality="'+esc(issue.id)+'">Review</button>':"";
+  return '<article class="person"><div class="person-info"><strong>'+esc(issue.registration||"Vehicle")+' · '+esc(issue.jobCardNumber||"No job card")+'</strong><small>'+esc(issue.issueCategory||"Uncategorised")+' · '+esc(issue.source||"")+' · '+esc(issue.originalDeliveryDate||"Delivery date missing")+'</small><small>'+esc(issue.description||"")+'</small><small>Status: '+esc(issue.status||"Pending verification")+esc(correction)+'</small></div>'+action+'</article>';
+ }).join("");
+ renderQualityManagementStatus();
+}
+function renderQualityEmployees(selectedIds){
+ const selected=new Set(selectedIds||[]);
+ const target=$("qualityEmployeePicker");
+ if(!profiles.length){target.innerHTML='<p class="hint">Create employee profiles before assigning responsibility. No employee numbers or identities will be guessed.</p>';return}
+ target.innerHTML=profiles.slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""))).map(profile=>{
+  const cats=Array.isArray(profile.jobCategories)?profile.jobCategories:[];
+  const options=cats.map(category=>'<option value="'+esc(category)+'">'+esc(categoryLabel(category))+'</option>').join("");
+  return '<div class="quality-employee-row"><label><input type="checkbox" data-quality-employee value="'+esc(profile.employeeId)+'" '+(selected.has(profile.employeeId)?"checked":"")+'><span>'+esc(profile.name)+' · '+esc(profile.employeeNumber)+'</span></label><select data-quality-category>'+options+'</select></div>';
+ }).join("");
+}
+function toggleQualityEmployeePicker(){
+ const external=$("qualityResponsibility").value==="external-only";
+ $("qualityEmployeePicker").classList.toggle("hidden",external);
+ $("qualityExternalHint").textContent=external?"External-only issues receive zero employee weight and do not require an employee selection.":"Select every employee management confirms was responsible. Each selected employee receives the full responsibility weight; weights are not split.";
+}
+function openQualityReview(issue){
+ if(!issue||issue.status!=="Pending verification")return;
+ selectedQualityIssue=issue;
+ const month=String(issue.originalDeliveryDate||"").slice(0,7);
+ if(!/^\d{4}-\d{2}$/.test(month)){status("qualityManagementStatus","This issue has no valid original delivery date. Correct the Tracker delivery record before verification.","error");return}
+ $("qualityReviewContext").textContent=(issue.registration||"Vehicle")+" · "+(issue.jobCardNumber||"No job card")+" · "+(issue.issueCategory||"Quality concern")+" · Reported "+(issue.reportedAt||"");
+ $("qualityPerformanceMonth").value=month;
+ $("qualityResponsibility").value="employee-related";
+ $("qualityManagementRemarks").value="";
+ renderQualityEmployees([]);
+ toggleQualityEmployeePicker();
+ clearStatus("qualityReviewStatus");
+ $("qualityReviewEditor").classList.remove("hidden");
+ $("qualityReviewEditor").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function selectedQualityEmployees(){
+ return [...document.querySelectorAll("[data-quality-employee]:checked")].map(input=>{
+  const row=input.closest(".quality-employee-row");
+  const profile=profiles.find(p=>p.employeeId===input.value);
+  return profile?{profile:profile,jobCategory:row.querySelector("[data-quality-category]").value}:null;
+ }).filter(Boolean);
+}
+async function saveQualityDecision(decision){
+ const issue=selectedQualityIssue;
+ if(!issue)return;
+ const remarks=$("qualityManagementRemarks").value.trim();
+ if(!remarks){status("qualityReviewStatus","Management remarks are required for verification or rejection.","error");return}
+ const month=$("qualityPerformanceMonth").value;
+ if(!/^\d{4}-\d{2}$/.test(month)){status("qualityReviewStatus","The original delivery month is invalid.","error");return}
+ const classification=$("qualityResponsibility").value;
+ const selected=decision==="verify"&&classification!=="external-only"?selectedQualityEmployees():[];
+ if(decision==="verify"&&classification!=="external-only"&&!selected.length){status("qualityReviewStatus","Select at least one responsible employee, or classify the issue as external-only.","error");return}
+ const weight=classification==="employee-related"?1:classification==="mixed"?.5:0;
+ const issueRef=qualityRef.doc(issue.id),cycleRef=cyclesRef.doc(month);
+ const issueAudit=auditRef.doc(),correctionRef=correctionsRef.doc(),correctionAudit=auditRef.doc();
+ const saveButtons=[$("verifyQualityBtn"),$("rejectQualityBtn")];saveButtons.forEach(b=>b.disabled=true);
+ status("qualityReviewStatus",decision==="verify"?"Checking month approval and saving verified responsibility…":"Saving rejection and audit history…");
+ try{
+  await db.runTransaction(async tx=>{
+   const reads=await Promise.all([tx.get(issueRef),tx.get(cycleRef)]);
+   const issueSnap=reads[0],cycleSnap=reads[1];
+   if(!issueSnap.exists)throw new Error("This quality issue no longer exists. Refresh the page.");
+   const current=issueSnap.data();
+   if(current.status!=="Pending verification")throw new Error("This issue has already been reviewed.");
+   const cycleStatus=cycleSnap.exists?cycleSnap.data().status:"Pending Inputs";
+   const approvedMonth=cycleStatus==="Approved"||cycleStatus==="Published";
+   let update;
+   let correctionCreated=false;
+   if(decision==="verify"){
+    const attributions=selected.map(item=>({
+     jobId:issue.sourceVehicleId,employeeId:item.profile.employeeId,employeeName:item.profile.name,
+     jobCategory:item.jobCategory,classification:classification,weight:weight,
+     verified:true,approved:!approvedMonth,managementRemarks:remarks
+    }));
+    const pendingCorrection=approvedMonth&&attributions.length>0;
+    update={
+     status:"Verified",performanceMonth:month,attributions:attributions,
+     responsibilityClassification:classification,responsibilityWeight:weight,
+     verifiedAt:firebase.firestore.FieldValue.serverTimestamp(),verifiedBy:user.uid,
+     managementRemarks:remarks,pendingScoreCorrection:pendingCorrection,
+     correctionStatus:pendingCorrection?"Pending management approval":null,lastAuditId:issueAudit.id
+    };
+    if(pendingCorrection){
+     const correctionData={performanceMonth:month,qualityIssueId:issue.id,employeeIds:selected.map(x=>x.profile.employeeId),
+      reason:remarks,status:"Pending management approval",createdAt:firebase.firestore.FieldValue.serverTimestamp(),
+      createdBy:user.uid,lastAuditId:correctionAudit.id};
+     tx.set(correctionRef,correctionData);
+     tx.set(correctionAudit,{targetCollection:"employeeScoreCorrections",targetId:correctionRef.id,
+      action:"score-correction-requested",actorUid:user.uid,actorName:user.email||"Management",
+      timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:correctionData});
+     correctionCreated=true;
+    }
+   }else{
+    update={status:"Rejected",performanceMonth:month,attributions:[],responsibilityClassification:null,
+     responsibilityWeight:0,verifiedAt:firebase.firestore.FieldValue.serverTimestamp(),verifiedBy:user.uid,
+     managementRemarks:remarks,pendingScoreCorrection:false,correctionStatus:null,lastAuditId:issueAudit.id};
+   }
+   tx.update(issueRef,update);
+   tx.set(issueAudit,{targetCollection:"employeeQualityIssues",targetId:issue.id,
+    action:decision==="verify"?"quality-issue-verified":"quality-issue-rejected",
+    actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),
+    before:current,after:update});
+   if(correctionCreated)tx.set(correctionRef,{...((await Promise.resolve({})).data||{})},{merge:true});
+  });
+  $("qualityReviewEditor").classList.add("hidden");selectedQualityIssue=null;
+  await loadData();
+  status("qualityManagementStatus",decision==="verify"?"Quality issue verified. "+(classification==="external-only"?"External-only: no employee score impact.": "Employee responsibility has been recorded."):"Quality issue rejected. It will not affect employee scores.", "success");
+ }catch(err){status("qualityReviewStatus",err.message||"Unable to save the management decision.","error")}
+ finally{saveButtons.forEach(b=>b.disabled=false)}
 }
 async function saveProfile(event){
  event.preventDefault();
