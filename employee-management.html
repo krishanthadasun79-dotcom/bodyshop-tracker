@@ -34,6 +34,13 @@ button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:
 <div id="pageStatus" class="status">Loading the current Tracker roster…</div><div id="rosterList" class="roster"></div></div>
 <div class="panel"><h2>Quality issue verification</h2><p class="hint">Review reports submitted by Front Office. Customer concerns remain unscored until you verify responsibility and employee attribution.</p><div id="qualityManagementStatus" class="status">Loading quality issues…</div><div id="qualityManagementList" class="roster"></div></div>
 <div class="panel"><h2>Approved-month score corrections</h2><p class="hint">A verified issue from an already Approved or Published month is held here. The original approved score is not changed. Correction approval will be enabled with the monthly performance revision workflow.</p><div id="scoreCorrectionList" class="roster"></div></div>
+<section id="correctionReviewEditor" class="panel hidden">
+<div class="toolbar"><div><h2>Review approved-month score correction</h2><p id="correctionReviewContext" class="hint"></p></div><button id="correctionReviewClose" class="secondary" type="button">Close</button></div>
+<p id="correctionProgress" class="hint"></p>
+<div class="field"><label for="correctionReviewRemarks">Management approval / rejection remarks *</label><textarea id="correctionReviewRemarks" rows="3"></textarea></div>
+<div id="correctionReviewStatus" class="status hidden"></div>
+<div class="actions"><button id="approveCorrectionStepBtn" type="button">Approve next employee and recalculate</button><button id="rejectCorrectionBtn" type="button" class="secondary">Reject correction</button><button id="cancelCorrectionReviewBtn" type="button" class="secondary">Cancel</button></div>
+</section>
 <div class="panel"><div class="toolbar"><div><h2>Delivered job register</h2><p class="hint">Create immutable job snapshots from vehicles marked Delivered in the Tracker. Existing snapshots are never overwritten by a sync.</p></div><button id="syncDeliveredJobsBtn" type="button">Sync delivered jobs</button></div><div id="jobSyncStatus" class="status">No sync has been run yet.</div><div id="jobRegisterList" class="roster"></div></div>
 <div class="panel"><h2>Delivery delay review</h2><p class="hint">Review every late delivered job. External-only delays remain in the denominator but receive zero employee responsibility weight.</p><div id="delayReviewList" class="roster"></div></div>
 <section id="delayReviewEditor" class="panel hidden">
