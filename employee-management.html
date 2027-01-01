@@ -153,6 +153,8 @@ async function syncDeliveredJobs(){
  status("jobSyncStatus","Checking delivered Tracker vehicles and existing snapshots…");
  try{
   const snap=await trackerRef.get();if(!snap.exists)throw new Error("Tracker owner data was not found.");
+  const missingProfiles=roster.filter(entry=>!profileFor(entry));
+  if(missingProfiles.length)throw new Error("Complete the employee profiles and company employee numbers first. Missing: "+missingProfiles.map(x=>x.rosterName).join(", "));
   const vehicles=Array.isArray(snap.data().vehicles)?snap.data().vehicles:[];
   const existing=new Set(jobRecords.map(x=>x.sourceVehicleId||x.id));
   const roleKeys=["technician","panelbeater","painter","detailer","tirealignment"];
@@ -207,8 +209,9 @@ function renderJobRecords(){
  const target=$("jobRegisterList");if(!target)return;
  const pending=jobRecords.filter(x=>x.delayReviewStatus==="Pending review").length;
  const missing=jobRecords.filter(x=>x.delayReviewStatus==="Missing expected delivery date").length;
+ const unmapped=jobRecords.filter(x=>(x.unmappedWorkerKeys||[]).length>0).length;
  const onTime=jobRecords.filter(x=>x.delayReviewStatus==="On time").length;
- target.innerHTML='<div class="person"><div class="person-info"><strong>'+jobRecords.length+' delivered job snapshot(s)</strong><small>'+onTime+' on time · '+pending+' late awaiting review · '+missing+' missing expected delivery date</small></div></div>';
+ target.innerHTML='<div class="person"><div class="person-info"><strong>'+jobRecords.length+' delivered job snapshot(s)</strong><small>'+onTime+' on time · '+pending+' late awaiting review · '+missing+' missing expected delivery date · '+unmapped+' with unmapped workers</small></div></div>';
 }
 function renderDelayReviews(){
  const target=$("delayReviewList");if(!target)return;
@@ -456,6 +459,15 @@ $("rosterList").addEventListener("click",e=>{
  $("rejectQualityBtn").addEventListener("click",()=>saveQualityDecision("reject"));
  $("qualityReviewClose").addEventListener("click",()=>$("qualityReviewEditor").classList.add("hidden"));
  $("cancelQualityReviewBtn").addEventListener("click",()=>$("qualityReviewEditor").classList.add("hidden"));
+ $("syncDeliveredJobsBtn").addEventListener("click",syncDeliveredJobs);
+ $("delayReviewList").addEventListener("click",e=>{
+  const btn=e.target.closest("button[data-review-delay]");if(!btn)return;
+  const job=jobRecords.find(x=>x.id===btn.dataset.reviewDelay);openDelayReview(job);
+ });
+ $("delayClassification").addEventListener("change",toggleDelayEmployees);
+ $("saveDelayReviewBtn").addEventListener("click",saveDelayAssessment);
+ $("delayReviewClose").addEventListener("click",()=>$("delayReviewEditor").classList.add("hidden"));
+ $("cancelDelayReviewBtn").addEventListener("click",()=>$("delayReviewEditor").classList.add("hidden"));
 $("profileForm").addEventListener("submit",saveProfile);
 $("refreshBtn").addEventListener("click",()=>loadData().catch(err=>status("pageStatus",err.message,"error")));
 $("closeEditorBtn").addEventListener("click",()=>$("editorPanel").classList.add("hidden"));
