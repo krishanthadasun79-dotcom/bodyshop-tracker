@@ -83,6 +83,9 @@
     if (!Number.isInteger(lateArrivals)) {
       throw new TypeError("Late arrivals must be a whole-number count.");
     }
+    if (lateArrivals > scheduledWorkingDays) {
+      throw new RangeError("Late arrivals cannot exceed scheduled working days.");
+    }
 
     const issueRate = scheduledWorkingDays > 0
       ? round((lateArrivals + unauthorizedScheduled) / scheduledWorkingDays * 100)
