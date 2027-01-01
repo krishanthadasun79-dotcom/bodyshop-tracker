@@ -13,7 +13,7 @@ Collection: `employeeProfiles/{employeeId}`
 - `identityKeys`: legacy/current Tracker role-name keys linked to this person.
 - `experienceBaseYears`: completed whole years entered by management.
 - `experienceReferenceDate`: anniversary anchor used to increment experience automatically.
-- `photoPath` / `photoUrl`: management-uploaded profile photo.
+- `photoDocumentId`: reference to a separately stored compressed image document.
 - `wallVisibility`: whether the profile appears in Meet the Team; this does not affect scoring or history.
 - `createdAt`, `createdBy`, `updatedAt`, `updatedBy`.
 
@@ -21,7 +21,7 @@ No date of birth or employment-status field is stored. Latest monthly score and 
 
 A companion `employeeNumberIndex/{normalisedEmployeeNumber}` document is planned so employee-number uniqueness can be enforced transactionally. Profile creation/update must atomically reserve the new number and release an old number only after the profile change is validated. Employee numbers are never used as internal document IDs.
 
-## 2. Job completion snapshots
+Collection: `employeeProfilePhotos/{employeeId}`\n\n- `employeeId`, `mimeType`, `imageDataUrl`, `width`, `height`, `byteLength`, `updatedAt`, `updatedBy`.\n- The browser resizes and compresses the management-uploaded image before saving. Enforce a conservative encoded-size ceiling (target no more than 600 KiB) so the document stays safely below Firestore's 1 MiB document limit. Photos are stored separately so employee profile documents and normal profile queries stay small.\n- Do not use Cloud Storage for Firebase for this project while the Spark-only requirement remains: Firebase currently requires the Blaze plan to use Cloud Storage.\n\n## 2. Job completion snapshots
 
 Collection: `employeeJobRecords/{jobRecordId}`
 
