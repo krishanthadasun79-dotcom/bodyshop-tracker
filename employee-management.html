@@ -213,7 +213,8 @@ function getSettingsFromUI(){
 }
 function updateMonthlyActions(){
  const cycleStatus=monthlyCycle?.status||"";
- $("approveMonthlyBtn").disabled=cycleStatus!=="Ready for Review"||monthlyInputsDirty||settingsDirty;
+ const approvedSnapshot=monthlyPerformance.some(x=>x.approvedSnapshot===true);
+ $("approveMonthlyBtn").disabled=cycleStatus!=="Ready for Review"||approvedSnapshot||monthlyInputsDirty||settingsDirty;
  $("publishMonthlyBtn").disabled=cycleStatus!=="Approved";
 }
 function markMonthlyInputsDirty(){
