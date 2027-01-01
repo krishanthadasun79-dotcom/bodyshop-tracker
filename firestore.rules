@@ -185,8 +185,11 @@ service cloud.firestore {
         && (
           isEmployeeMonthEditable(request.resource.data.performanceMonth)
           || (resource.data.pendingScoreCorrection == true
-            && request.resource.data.approvedForScoring == true
-            && request.resource.data.pendingScoreCorrection == false)
+            && request.resource.data.pendingScoreCorrection == false
+            && (
+              request.resource.data.approvedForScoring == true
+              || request.resource.data.approvedForScoring == resource.data.approvedForScoring
+            ))
         );
       allow delete: if false;
     }
