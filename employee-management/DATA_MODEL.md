@@ -36,7 +36,7 @@ Collection: `employeeJobRecords/{jobRecordId}`
 - `performanceMonth`: month derived from the original actual delivery date.
 - `employeeIdsByCategory`: employee IDs assigned to the job, captured as a snapshot at delivery.
 - `trackerIdentityKeysByCategory`: original role-name keys for traceability.
-- `eligibleForScoring`: false for Job not done and other explicitly excluded records.
+- `eligibleForScoring`: true for successfully Delivered jobs; false for Job not done and other explicitly excluded records.\n- `isLate`, `delayReviewStatus` (On time / Pending review / Reviewed / Missing expected delivery date), and `delayAssessment` containing classification, weight, responsible employee IDs, review actor/time and remarks.
 - `dateRevisionHistory`: append-only original/revised expected dates, reason, actor and timestamp.
 - `createdAt`, `createdBy`.
 
@@ -46,7 +46,7 @@ Every eligible delivered job remains in the workshop denominator, including exte
 
 Collection: `employeeDelayAttributions/{attributionId}`
 
-- `jobRecordId`, `employeeId`, `performanceMonth`.
+- `jobRecordId`, `jobId` (source Tracker vehicle ID), `employeeId`, `performanceMonth`.
 - `classification`: `employee-related`, `mixed`, or `external-only`.
 - `weight`: 1, 0.5 or 0.
 - `reasonCategory`, `managementRemarks`.
@@ -131,7 +131,7 @@ Collection: `employeeAwards/{awardId}`
 
 Collection: `employeeScoreCorrections/{correctionId}`
 
-- `performanceMonth`, `qualityIssueId`, `employeeIds[]`, `reason`.
+- `sourceType` (quality / delay), `sourceRecordId`, optional `qualityIssueId` or `delayJobRecordId`, `performanceMonth`, `employeeIds[]`, `reason`.
 - `status`: Pending management approval / Approved / Rejected.
 - `createdAt`, `createdBy`, `reviewedAt`, `reviewedBy`, `lastAuditId`.
 - A verified issue reported after its original month has already been Approved or Published creates a pending correction request. Its employee attributions remain `approved: false` and are excluded from scoring until the correction is approved.
