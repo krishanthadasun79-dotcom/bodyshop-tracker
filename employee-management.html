@@ -219,6 +219,48 @@ function updateWeightsTotal(){
  const locked=monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status);
  $("saveMonthlyInputsBtn").disabled=!!locked||settingsDirty;
 }
+function renderUnauthorizedAbsences(){
+ const employeeSelect=$("absenceEmployee");if(!employeeSelect)return;
+ const selected=employeeSelect.value;
+ employeeSelect.innerHTML=profiles.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(p=>'<option value="'+esc(p.employeeId)+'">'+esc(p.name)+' · '+esc(p.employeeNumber||"No number")+'</option>').join("");
+ if(selected&&profiles.some(p=>p.employeeId===selected))employeeSelect.value=selected;
+ const target=$("unauthorizedAbsenceList");
+ if(!monthlyUnauthorized.length){target.textContent="No unauthorized absence records for this month.";return}
+ target.innerHTML=monthlyUnauthorized.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(item=>{
+  const employee=profiles.find(p=>p.employeeId===item.employeeId);
+  const correction=item.pendingScoreCorrection?" · Score correction pending":item.approvedForScoring===false?" · Not included in score":"";
+  return '<div>'+esc(item.date)+' · '+esc(employee?.name||item.employeeId)+' · '+esc(item.reason||"No reason recorded")+' · '+esc(item.status||"Recorded")+esc(correction)+'</div>';
+ }).join("");
+}
+async function saveUnauthorizedAbsence(){
+ const employeeId=$("absenceEmployee").value,date=$("absenceDate").value,reason=$("absenceReason").value.trim();
+ const month=$("performanceMonth").value;
+ if(!employeeId||!date||!reason){status("monthlyStatus","Select an employee, absence date and reason.","error");return}
+ if(date.slice(0,7)!==month){status("monthlyStatus","The absence date must belong to the selected performance month.","error");return}
+ if(monthlyUnauthorized.some(x=>x.employeeId===employeeId&&x.date===date&&x.status!=="Voided")){status("monthlyStatus","An unauthorized absence is already recorded for this employee on that date.","error");return}
+ const cycleSnap=await cyclesRef.doc(month).get(),approvedMonth=cycleSnap.exists&&["Approved","Published"].includes(cycleSnap.data().status);
+ const absenceRef=unauthorizedRef.doc(),absenceAudit=auditRef.doc(),correctionRef=correctionsRef.doc(),correctionAudit=auditRef.doc();
+ const now=firebase.firestore.FieldValue.serverTimestamp();
+ const record={employeeId:employeeId,date:date,performanceMonth:month,reason:reason,status:"Recorded",
+  approvedForScoring:!approvedMonth,pendingScoreCorrection:approvedMonth,createdAt:now,createdBy:user.uid,
+  updatedAt:now,updatedBy:user.uid,lastAuditId:absenceAudit.id};
+ const batch=db.batch();batch.set(absenceRef,record);
+ batch.set(absenceAudit,{targetCollection:"employeeUnauthorizedLeave",targetId:absenceRef.id,action:"unauthorized-absence-recorded",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:null,after:record});
+ if(approvedMonth){
+  const correction={sourceType:"attendance",sourceRecordId:absenceRef.id,performanceMonth:month,employeeIds:[employeeId],
+   reason:reason,status:"Pending management approval",createdAt:now,createdBy:user.uid,lastAuditId:correctionAudit.id};
+  batch.set(correctionRef,correction);
+  batch.set(correctionAudit,{targetCollection:"employeeScoreCorrections",targetId:correctionRef.id,action:"score-correction-requested",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:null,after:correction});
+ }
+ $("addUnauthorizedAbsenceBtn").disabled=true;
+ try{
+  await batch.commit();$("absenceReason").value="";await loadMonthData();
+  status("monthlyStatus",approvedMonth?"Absence recorded but excluded from the approved score. A correction request is pending management approval.":"Unauthorized absence recorded and included in attendance calculations.","success");
+ }catch(err){status("monthlyStatus",err.message||"Unable to record unauthorized absence.","error")}
+ finally{$("addUnauthorizedAbsenceBtn").disabled=false}
+}
 async function loadMonthData(){
  const month=$("performanceMonth").value;if(!/^\d{4}-\d{2}$/.test(month))return;
  status("monthlyStatus","Loading attendance, job, delay, quality and scoring records for "+month+"…");
@@ -230,7 +272,7 @@ async function loadMonthData(){
  ]);
  monthlyAttendance=result[0].docs.map(d=>({id:d.id,...d.data()}));
  monthlyPerformance=result[1].docs.map(d=>({id:d.id,...d.data()}));
- monthlyUnauthorized=result[2].docs.map(d=>({id:d.id,...d.data()}));
+ monthlyUnauthorized=result[2].docs.map(d=>({id:d.id,...d.data()}));renderUnauthorizedAbsences();
  monthlyCycle=result[3].exists?result[3].data():null;
  const settings=result[4].docs.map(d=>({id:d.id,...d.data()})).filter(s=>String(s.effectiveFrom||"")<=month).sort((a,b)=>String(b.effectiveFrom).localeCompare(String(a.effectiveFrom)));
  monthlySettings=settings[0]||{effectiveFrom:month,standardDailyHours:8,weights:defaultWeights()};
