@@ -5,7 +5,7 @@ const engine = require("../engine.js");
 
 test("default weights total exactly 100", () => {
   assert.equal(Object.values(engine.DEFAULT_WEIGHTS).reduce((a, b) => a + b, 0), 100);
-  assert.throws(() => engine.validateWeights({ hoursSold: 19 }), /exactly seven/);
+  assert.throws(() => engine.validateWeights({ hoursSold: 19 }), /total exactly 100/);
   assert.throws(() => engine.validateWeights({ ...engine.DEFAULT_WEIGHTS, quality: 19 }), /exactly 100/);
 });
 
