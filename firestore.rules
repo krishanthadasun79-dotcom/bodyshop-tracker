@@ -68,39 +68,60 @@ service cloud.firestore {
     }
 
     match /employeeJobRecords/{recordId} {
-      allow read, write: if isOwner();
+      allow read: if isOwner();
+      allow create, update: if isOwner() && hasEmployeeAudit("employeeJobRecords", recordId);
+      allow delete: if false;
     }
 
     match /employeeDelayAttributions/{attributionId} {
-      allow read, write: if isOwner();
+      allow read: if isOwner();
+      allow create, update: if isOwner() && hasEmployeeAudit("employeeDelayAttributions", attributionId);
+      allow delete: if false;
     }
 
     match /employeeQualityIssues/{issueId} {
-      allow read, write: if isOwner();
+      allow read: if isOwner();
+      allow create, update: if isOwner() && hasEmployeeAudit("employeeQualityIssues", issueId);
+      allow delete: if false;
     }
 
     match /employeeAttendanceRecords/{recordId} {
-      allow read, write: if isOwner();
+      allow read: if isOwner();
+      allow create, update: if isOwner() && hasEmployeeAudit("employeeAttendanceRecords", recordId);
+      allow delete: if false;
     }
 
     match /employeeUnauthorizedLeave/{absenceId} {
-      allow read, write: if isOwner();
+      allow read: if isOwner();
+      allow create, update: if isOwner() && hasEmployeeAudit("employeeUnauthorizedLeave", absenceId);
+      allow delete: if false;
     }
 
     match /employeeMonthlyCycles/{monthId} {
-      allow read, write: if isOwner();
+      allow read: if isOwner();
+      allow create, update: if isOwner() && hasEmployeeAudit("employeeMonthlyCycles", monthId);
+      allow delete: if false;
     }
 
     match /employeeMonthlyPerformance/{performanceId} {
-      allow read, write: if isOwner();
+      allow read: if isOwner();
+      allow create: if isOwner() && hasEmployeeAudit("employeeMonthlyPerformance", performanceId);
+      allow update: if isOwner()
+        && resource.data.approvedSnapshot != true
+        && hasEmployeeAudit("employeeMonthlyPerformance", performanceId);
+      allow delete: if false;
     }
 
     match /employeeScoringSettings/{settingsId} {
-      allow read, write: if isOwner();
+      allow read: if isOwner();
+      allow create: if isOwner() && hasEmployeeAudit("employeeScoringSettings", settingsId);
+      allow update, delete: if false;
     }
 
     match /employeeAwards/{awardId} {
-      allow read, write: if isOwner();
+      allow read: if isOwner();
+      allow create: if isOwner() && hasEmployeeAudit("employeeAwards", awardId);
+      allow update, delete: if false;
     }
   }
 }
