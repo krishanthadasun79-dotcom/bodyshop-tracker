@@ -106,7 +106,7 @@ service cloud.firestore {
         && hasEmployeeAudit("employeeQualityIssues", issueId)
         || isFrontDesk()
         && request.resource.data.keys().hasOnly([
-          "sourceVehicleId", "jobCardNumber", "registration", "reportedAt",
+          "sourceVehicleId", "jobCardNumber", "registration", "originalDeliveryDate", "reportedAt",
           "concernDate", "reporterName", "source", "description", "issueCategory",
           "severity", "reworkRequired", "status", "createdAt", "createdBy",
           "updatedAt", "updatedBy", "lastAuditId"
