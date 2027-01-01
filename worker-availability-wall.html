@@ -193,26 +193,108 @@ function vehicleSlideMarkup(v,index,total){
 }
 function activeVehicles(){return vehicles.filter(v=>!completed(v.stage)).sort((a,b)=>(dateOnly(a.arrival)||"9999").localeCompare(dateOnly(b.arrival)||"9999")||String(a.registration||"").localeCompare(String(b.registration||"")));}
 function renderVehicleSlides(){const list=activeVehicles();if(!list.length){$("vehicleSlides").innerHTML='<section class="vehicle-slide"><div class="slide-heading"><div class="slide-reg">No ongoing vehicles</div><div class="slide-current">All jobs are completed</div></div></section>';return;}if(vehiclePageIndex>=list.length)vehiclePageIndex=0;$("vehicleSlides").innerHTML=list.map((v,i)=>vehicleSlideMarkup(v,i,list.length)).join("");}
-function showVehiclePage(index){const list=activeVehicles();if(!list.length){showCalendar();return;}vehiclePageIndex=((index%list.length)+list.length)%list.length;$("vehicleSlides").innerHTML=vehicleSlideMarkup(list[vehiclePageIndex],vehiclePageIndex,list.length);$("calendar").classList.add("presentation-hidden");$("vehicleSlides").classList.add("active");rotationPage="vehicle";}
-function showCalendar(){$("vehicleSlides").classList.remove("active");$("calendar").classList.remove("presentation-hidden");rotationPage="calendar";}
-function scheduleNext(){clearTimeout(rotationTimer);if(!rotationRunning)return;if(rotationPage==="calendar"){rotationTimer=setTimeout(()=>{if(!rotationRunning)return;showVehiclePage(0);scheduleNext();},CALENDAR_HOLD_MS);}else{rotationTimer=setTimeout(()=>{if(!rotationRunning)return;const list=activeVehicles();if(vehiclePageIndex+1<list.length){showVehiclePage(vehiclePageIndex+1);scheduleNext();}else{showCalendar();scheduleNext();}},VEHICLE_HOLD_MS);}}
-function playPresentation(){if(rotationRunning)return;rotationRunning=true;if(rotationPage==="vehicle"&&activeVehicles().length){scheduleNext();return;}showCalendar();scheduleNext();}
-function pausePresentation(){rotationRunning=false;clearTimeout(rotationTimer);rotationTimer=null;}
-function stopPresentation(){pausePresentation();vehiclePageIndex=0;showCalendar();}
-function moveSlide(direction){
- const list=activeVehicles();
- if(!list.length){showCalendar();return;}
- if(rotationPage==="calendar"){
-  if(direction>0)showVehiclePage(0);
-  else showVehiclePage(list.length-1);
- }else{
-  const next=vehiclePageIndex+direction;
-  if(next<0)showCalendar();
-  else if(next>=list.length)showCalendar();
-  else showVehiclePage(next);
- }
- if(rotationRunning)scheduleNext();
+function showVehiclePage(index){
+ const list=activeVehicles();if(!list.length){showCalendar();return;}
+ vehiclePageIndex=((index%list.length)+list.length)%list.length;
+ $("vehicleSlides").innerHTML=vehicleSlideMarkup(list[vehiclePageIndex],vehiclePageIndex,list.length);
+ $("calendar").classList.add("presentation-hidden");$("vehicleSlides").classList.add("active");rotationPage="vehicle";
 }
+function showCalendar(){
+ $("vehicleSlides").classList.remove("active");$("calendar").classList.remove("presentation-hidden");
+ rotationPage="calendar";$("monthLabel").textContent=$("monthLabel").dataset.calendarLabel||$("monthLabel").textContent;
+ $("workerCount").textContent=workerRoster().filter(p=>p.name.toLowerCase()!=="vinodha").length+" workers · 4-week rolling view";
+}
+function profileCategories(profile){return (profile.jobCategories||[]).map(key=>roleLabels[key]||key).join(" · ")}
+function profileExperience(profile){
+ let years=Math.max(0,Number(profile.experienceBaseYears)||0),raw=String(profile.experienceReferenceDate||"");
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(raw))return years;
+ const todayDate=new Date(),start=new Date(raw+"T00:00:00");
+ let completed=todayDate.getFullYear()-start.getFullYear();
+ const anniversary=new Date(todayDate.getFullYear(),start.getMonth(),start.getDate());
+ if(todayDate<anniversary)completed--;
+ return years+Math.max(0,completed);
+}
+function showTeamSlide(){
+ const people=employeeProfiles.filter(p=>p.wallVisibility!==false).sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
+ const cards=people.map(profile=>{
+  const photo=employeePhotos[profile.employeeId]?.imageDataUrl||"";
+  const image=photo?'<img class="team-photo" src="'+escapeHtml(photo)+'" alt="">':'<div class="team-initial">'+escapeHtml(String(profile.name||"?").slice(0,1).toUpperCase())+'</div>';
+  return '<article class="team-card"><div class="team-photo-wrap">'+image+'<div class="employee-number-plate">#'+escapeHtml(profile.employeeNumber||"—")+'</div></div><div class="team-name">'+escapeHtml(profile.name||"")+'</div><div class="team-category">'+escapeHtml(profileCategories(profile))+'</div><div class="team-experience">'+profileExperience(profile)+' years experience</div></article>';
+ }).join("");
+ $("vehicleSlides").innerHTML='<section class="team-slide"><h2>MEET THE TEAM</h2><div class="team-subtitle">ACCESS MOTORS · BODYSHOP TEAM</div><div class="team-grid">'+(cards||'<p>No employees are enabled for Meet the Team.</p>')+'</div></section>';
+ $("calendar").classList.add("presentation-hidden");$("vehicleSlides").classList.add("active");rotationPage="team";
+ $("monthLabel").textContent="MEET THE TEAM";$("workerCount").textContent=people.length+" employees shown";
+}
+function showAwardSlide(type){
+ const key=type.toLowerCase(),winnerId=publishedCycle?.[key+"Winner"];
+ const award=employeeAwards.find(a=>a.performanceMonth===publishedCycle?.performanceMonth&&a.awardType===type&&a.employeeId===winnerId);
+ const profile=employeeProfiles.find(p=>p.employeeId===winnerId);
+ if(!publishedCycle||!winnerId||!profile||!award){
+  $("vehicleSlides").innerHTML='<section class="award-slide '+key+'"><div class="award-copy"><div class="award-kicker">PLAYER OF THE MONTH · '+type.toUpperCase()+'</div><div class="award-name">No published '+type+' winner</div><div class="award-category">Monthly results will appear here after management approval and publication.</div></div></section>';
+ }else{
+  const photo=employeePhotos[profile.employeeId]?.imageDataUrl||"";
+  const animation=String(profile.animationUrl||"");
+  const media=animation?'<video id="awardAnimation" class="award-video" autoplay muted playsinline preload="auto" poster="'+escapeHtml(photo)+'" src="'+escapeHtml(animation)+'"></video>':
+   photo?'<img class="award-photo" src="'+escapeHtml(photo)+'" alt="">':'<div class="team-initial">'+escapeHtml(String(profile.name||"?").slice(0,1).toUpperCase())+'</div>';
+  const stars=type==="Gold"?Number(profile.cumulativeGoldStars||0):Number(profile.cumulativeSilverStars||0);
+  $("vehicleSlides").innerHTML='<section class="award-slide '+key+'"><div class="award-photo-wrap">'+media+'<div class="employee-number-plate">#'+escapeHtml(profile.employeeNumber||"—")+'</div></div><div class="award-copy"><div class="award-kicker">PLAYER OF THE MONTH · '+type.toUpperCase()+'</div><div class="award-name">'+escapeHtml(profile.name||"")+'</div><div class="award-category">'+escapeHtml(profileCategories(profile))+'</div><div class="award-score">'+Number(award.score||0).toFixed(2)+' / 100</div><div class="award-stars">'+(type==="Gold"?"GOLD":"SILVER")+' STARS · '+stars+'</div><div class="award-number">EMPLOYEE NO. '+escapeHtml(profile.employeeNumber||"—")+'</div><div class="award-number">PERFORMANCE MONTH · '+escapeHtml(publishedCycle.performanceMonth)+'</div></div><div class="award-star-orbit">★</div></section>';
+  const video=$("awardAnimation");if(video){video.currentTime=0;const play=video.play();if(play&&play.catch)play.catch(()=>{});}
+ }
+ $("calendar").classList.add("presentation-hidden");$("vehicleSlides").classList.add("active");rotationPage=key;
+ $("monthLabel").textContent=type.toUpperCase()+" PLAYER";$("workerCount").textContent=publishedCycle?.performanceMonth||"No published month";
+}
+function showGoldSlide(){showAwardSlide("Gold")}
+function showSilverSlide(){showAwardSlide("Silver")}
+function profileDayStatus(profile,date){
+ const unauthorized=employeeUnauthorized.some(x=>x.employeeId===profile.employeeId&&x.date===date&&x.status!=="Voided");
+ if(unauthorized)return "unauthorized";
+ const states=(profile.identityKeys||[]).map(key=>{const split=key.indexOf("|");return split<0?"":leaveStatus(key.slice(0,split),key.slice(split+1),date)});
+ if(states.includes("LEAVE"))return "leave";
+ if(states.includes("OFF"))return "off";
+ return "day";
+}
+function showLeaveSlide(){
+ const now=new Date(),year=now.getFullYear(),month=now.getMonth()+1,days=new Date(year,month,0).getDate();
+ const monthKey=year+"-"+pad(month),people=employeeProfiles.slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
+ const headers=Array.from({length:days},(_,i)=>'<div class="leave-calendar-cell">'+(i+1)+'</div>').join("");
+ const rows=people.map(profile=>{
+  const name='<div class="leave-calendar-cell name">'+escapeHtml(profile.name||"")+'</div>';
+  const cells=Array.from({length:days},(_,i)=>{
+   const date=monthKey+"-"+pad(i+1),state=profileDayStatus(profile,date),label=state==="unauthorized"?"A":state==="leave"?"L":state==="off"?"OFF":"";
+   return '<div class="leave-calendar-cell '+state+'" title="'+escapeHtml(profile.name+" · "+date+" · "+state)+'">'+label+'</div>';
+  }).join("");
+  return name+cells;
+ }).join("");
+ $("vehicleSlides").innerHTML='<section class="leave-slide"><div class="leave-heading"><h2>EMPLOYEE LEAVE CALENDAR · '+new Date(year,month-1,1).toLocaleDateString(undefined,{month:"long",year:"numeric"}).toUpperCase()+'</h2><div class="leave-legend"><span class="legend-item"><i class="legend-dot" style="background:#d9f3df"></i>Working</span><span class="legend-item"><i class="legend-dot" style="background:#ffe0e0"></i>Approved leave</span><span class="legend-item"><i class="legend-dot" style="background:#dc2626"></i>Unauthorized</span><span class="legend-item"><i class="legend-dot" style="background:#e5e7eb"></i>OFF</span></div></div><div class="leave-calendar" style="--leave-days:'+days+';--leave-workers:'+Math.max(people.length,1)+'"><div class="leave-calendar-cell name">EMPLOYEE / DAY</div>'+headers+rows+'</div></section>';
+ $("calendar").classList.add("presentation-hidden");$("vehicleSlides").classList.add("active");rotationPage="leave";
+ $("monthLabel").textContent=monthKey;$("workerCount").textContent=people.length+" employees · "+days+" days";
+}
+function slideSequence(){
+ const sequence=[{type:"calendar"}];
+ activeVehicles().forEach((v,index)=>sequence.push({type:"vehicle",index:index}));
+ sequence.push({type:"team"},{type:"gold"},{type:"silver"},{type:"leave"});
+ return sequence;
+}
+function showSlideIndex(index){
+ const sequence=slideSequence();currentSlideIndex=((index%sequence.length)+sequence.length)%sequence.length;
+ const slide=sequence[currentSlideIndex];
+ if(slide.type==="calendar")showCalendar();
+ else if(slide.type==="vehicle")showVehiclePage(slide.index);
+ else if(slide.type==="team")showTeamSlide();
+ else if(slide.type==="gold")showGoldSlide();
+ else if(slide.type==="silver")showSilverSlide();
+ else showLeaveSlide();
+}
+function scheduleNext(){
+ clearTimeout(rotationTimer);if(!rotationRunning)return;
+ const sequence=slideSequence(),slide=sequence[currentSlideIndex]||{type:"calendar"};
+ const hold=slide.type==="calendar"?CALENDAR_HOLD_MS:slide.type==="vehicle"?VEHICLE_HOLD_MS:slide.type==="leave"?20000:15000;
+ rotationTimer=setTimeout(()=>{showSlideIndex(currentSlideIndex+1);scheduleNext()},hold);
+}
+function playPresentation(){if(rotationRunning)return;rotationRunning=true;scheduleNext()}
+function pausePresentation(){rotationRunning=false;clearTimeout(rotationTimer);rotationTimer=null}
+function stopPresentation(){pausePresentation();showSlideIndex(0)}
+function moveSlide(direction){showSlideIndex(currentSlideIndex+direction);if(rotationRunning)scheduleNext()}
 $("prevSlideBtn").addEventListener("click",()=>moveSlide(-1));
 $("nextSlideBtn").addEventListener("click",()=>moveSlide(1));
 $("playBtn").addEventListener("click",playPresentation);$("pauseBtn").addEventListener("click",pausePresentation);$("stopBtn").addEventListener("click",stopPresentation);
