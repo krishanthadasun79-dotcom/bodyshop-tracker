@@ -21,6 +21,13 @@ service cloud.firestore {
       allow read, write: if isOwner();
     }
 
+    function isEmployeeMonthEditable(monthId) {
+      let cyclePath = /databases/$(database)/documents/employeeMonthlyCycles/$(monthId);
+      return !exists(cyclePath)
+        || (get(cyclePath).data.status != "Approved"
+          && get(cyclePath).data.status != "Published");
+    }
+
     function hasEmployeeAudit(targetCollection, targetId) {
       return request.resource.data.lastAuditId is string
         && !exists(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId))
@@ -158,19 +165,31 @@ service cloud.firestore {
 
     match /employeeAttendanceRecords/{recordId} {
       allow read: if isOwner();
-      allow create, update: if isOwner() && hasEmployeeAudit("employeeAttendanceRecords", recordId);
+      allow create, update: if isOwner()
+        && isEmployeeMonthEditable(request.resource.data.performanceMonth)
+        && hasEmployeeAudit("employeeAttendanceRecords", recordId);
       allow delete: if false;
     }
 
     match /employeeUnauthorizedLeave/{absenceId} {
       allow read: if isOwner();
-      allow create, update: if isOwner() && hasEmployeeAudit("employeeUnauthorizedLeave", absenceId);
+      allow create, update: if isOwner()
+        && isEmployeeMonthEditable(request.resource.data.performanceMonth)
+        && hasEmployeeAudit("employeeUnauthorizedLeave", absenceId);
       allow delete: if false;
     }
 
     match /employeeMonthlyCycles/{monthId} {
       allow read: if isOwner();
-      allow create, update: if isOwner() && hasEmployeeAudit("employeeMonthlyCycles", monthId);
+      allow create: if isOwner() && hasEmployeeAudit("employeeMonthlyCycles", monthId);
+      allow update: if isOwner()
+        && hasEmployeeAudit("employeeMonthlyCycles", monthId)
+        && (
+          (resource.data.status != "Approved"
+            && resource.data.status != "Published"
+            && request.resource.data.status in ["Pending Inputs", "Ready for Review", "Approved"])
+          || (resource.data.status == "Approved" && request.resource.data.status == "Published")
+        );
       allow delete: if false;
     }
 
@@ -179,6 +198,7 @@ service cloud.firestore {
       allow create: if isOwner() && hasEmployeeAudit("employeeMonthlyPerformance", performanceId);
       allow update: if isOwner()
         && resource.data.approvedSnapshot != true
+        && isEmployeeMonthEditable(request.resource.data.performanceMonth)
         && hasEmployeeAudit("employeeMonthlyPerformance", performanceId);
       allow delete: if false;
     }
