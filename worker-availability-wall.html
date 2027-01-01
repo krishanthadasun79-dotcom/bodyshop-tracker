@@ -133,6 +133,7 @@ body{display:flex;flex-direction:column;background:#fff8fc}
 const firebaseConfig={apiKey:"AIzaSyBru-9Tx7JQkxmtHH2xsTh8sqxZU-OFXI8",authDomain:"bodyshop-tracker-eac50.firebaseapp.com",projectId:"bodyshop-tracker-eac50",storageBucket:"bodyshop-tracker-eac50.firebasestorage.app",messagingSenderId:"544192469113",appId:"1:544192469113:web:74aae9e58879d080dadca8",measurementId:"G-7WECPZWDXK"};
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore(),doc=db.collection("privateTracker").doc("ownerData");
+const employeeProfilesRef=db.collection("employeeProfiles"),employeePhotosRef=db.collection("employeeProfilePhotos"),employeeAwardsRef=db.collection("employeeAwards"),employeeCyclesRef=db.collection("employeeMonthlyCycles"),employeeUnauthorizedRef=db.collection("employeeUnauthorizedLeave");
 const OWNER_EMAIL="krishanthadasun79@gmail.com";
 const roles=[["Technicians","technician"],["Panel beaters","panelbeater"],["Painters","painter"],["Detailers","detailer"],["Tire change & Wheel alignment","tirealignment"]];
 const colors=['#2563eb','#0f9d78','#d97706','#a855f7','#db2777','#0891b2','#65a30d','#dc2626','#4f46e5','#c2410c','#0d9488','#9333ea','#be123c','#0369a1','#4d7c0f','#a16207','#7c3aed','#0284c7','#b45309','#15803d','#be185d','#a21caf','#047857','#c026d3','#ea580c','#1d4ed8','#0e7490','#9f1239','#166534','#6d28d9'];
@@ -176,7 +177,8 @@ function workerEvents(person){
 }
 const STAGE_ICON={"Waiting approval":"📝","Waiting Job card":"🗂️","Waiting Labor":"⏳","Tire change & Balance / Wheel alignment":"🛞","Mechanical repair in progress":"⚙️","Disassembling":"🪛","Panel Beating":"🔨","Preparation":"🧽","Painting":"🎨","Reassembly":"🔩","Detailing":"✨","Waiting for parts":"📦","QC":"✅","Job not done":"🚧","Delivered":"🚗"};
 const STAGE_WORKER_KEY={"Waiting approval":"technician","Waiting Job card":"technician","Waiting Labor":"technician","Tire change & Balance / Wheel alignment":"tirealignment","Mechanical repair in progress":"technician","Disassembling":"panelbeater","Panel Beating":"panelbeater","Panel beating":"panelbeater","Preparation":"painter","Painting":"painter","Reassembly":"panelbeater","Reassembling":"panelbeater","Detailing":"detailer","Waiting for parts":"technician","QC":"technician","Job not done":"technician","Delivered":"detailer"};
-let rotationTimer=null,rotationRunning=false,rotationPage="calendar",vehiclePageIndex=0;
+let rotationTimer=null,rotationRunning=false,rotationPage="calendar",vehiclePageIndex=0,currentSlideIndex=0;
+let employeeProfiles=[],employeePhotos={},employeeAwards=[],publishedCycle=null,employeeUnauthorized=[];
 const CALENDAR_HOLD_MS=30000,VEHICLE_HOLD_MS=10000;
 const roleLabels={technician:"Technicians",panelbeater:"Panel beaters",painter:"Painters",detailer:"Detailers",tirealignment:"Tire change & Wheel alignment"};
 function dateLabel(value){const raw=dateOnly(value);if(!raw)return "—";const d=new Date(raw+"T00:00:00");return Number.isNaN(d.getTime())?raw:d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});}
