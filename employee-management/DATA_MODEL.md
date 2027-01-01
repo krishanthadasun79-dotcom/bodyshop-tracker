@@ -132,7 +132,7 @@ Collection: `employeeAwards/{awardId}`
 
 Collection: `employeeScoreCorrections/{correctionId}`
 
-- `sourceType` (quality / delay), `sourceRecordId`, optional `qualityIssueId` or `delayJobRecordId`, `performanceMonth`, `employeeIds[]`, `reason`.
+- `sourceType` (quality / delay / attendance), `sourceRecordId`, optional `qualityIssueId` / `delayJobRecordId`, `performanceMonth`, `employeeIds[]`, `approvedEmployeeIds[]`, `reason`, `reviewRemarks`, `revisedPerformanceIds[]`, `awardReviewRequired`.
 - `status`: Pending management approval / Approved / Rejected.
 - `createdAt`, `createdBy`, `reviewedAt`, `reviewedBy`, `lastAuditId`.
 - A verified issue reported after its original month has already been Approved or Published creates a pending correction request. Its employee attributions remain `approved: false` and are excluded from scoring until the correction is approved.
@@ -166,3 +166,6 @@ Before production:
 3. Resolve the Tracker repository Hosting-path discrepancy: its `firebase.json` currently names `public`, but the development branch root contains `index.html` and no `public/` directory. Do not deploy until the intended Hosting source is confirmed.
 4. Test owner/front-desk permissions with test accounts and Firestore Emulator or a non-production Firebase project.
 5. Obtain explicit approval before creating production collections, changing deployed rules or deploying Hosting.
+
+
+Approved-month corrections are never applied by overwriting the original performance document. Each employee correction creates a new approved revision document with `revisionNumber`, `previousRevisionId`, `correctionId` and a complete recalculated score snapshot. The correction record tracks per-employee progress. Award records are not silently changed; a completed score correction flags `awardReviewRequired` for separate management review.
