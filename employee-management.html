@@ -410,7 +410,7 @@ async function saveMonthlyInputs(){
    delayAttributions:item.delayAttributions,qualityAttributions:item.qualityAttributions,attendanceSnapshot:attendanceRecord,
    automaticMetrics:item.score.metrics,automaticPoints:item.score.points,automaticTotalScore:item.totalScore,
    finalPoints:item.score.points,finalTotalScore:item.totalScore,managementAdjustments:oldPerformance?.managementAdjustments||[],
-   completionState:item.complete?"Complete":"Pending Inputs",missing:item.missing,weightsSnapshot:weights,
+   completionState:item.complete?"Complete":"Pending Inputs",status:item.complete?"Ready for Review":"Pending Inputs",missing:item.missing,weightsSnapshot:weights,
    standardDailyHoursSnapshot:item.attendance.standardDailyHours,settingsSnapshot:settingsSnapshot,
    approvedSnapshot:false,revisionNumber:oldPerformance?.revisionNumber||1,
    createdAt:oldPerformance?.createdAt||now,createdBy:oldPerformance?.createdBy||user.uid,updatedAt:now,updatedBy:user.uid,lastAuditId:performanceAudit.id};
