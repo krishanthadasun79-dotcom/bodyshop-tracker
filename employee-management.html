@@ -119,7 +119,7 @@ const profilesRef=db.collection("employeeProfiles"),numbersRef=db.collection("em
 const $=id=>document.getElementById(id);
 const esc=value=>String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const categories=EmployeeManagementProfiles.VALID_CATEGORIES;
-let user=null,roster=[],profiles=[],photos={},qualityIssues=[],corrections=[],jobRecords=[],delayAttributions=[],selectedRoster=null,selectedProfile=null,selectedQualityIssue=null,selectedDelayJob=null,existingPhotoUrl="",photoData=null,trackerData=null,monthlyCycle=null,monthlySettings=null,monthlyAttendance=[],monthlyPerformance=[],monthlyUnauthorized=[],monthlyCalculations=[],monthlyInputsDirty=false;
+let user=null,roster=[],profiles=[],photos={},qualityIssues=[],corrections=[],jobRecords=[],delayAttributions=[],selectedRoster=null,selectedProfile=null,selectedQualityIssue=null,selectedDelayJob=null,selectedCorrection=null,existingPhotoUrl="",photoData=null,trackerData=null,monthlyCycle=null,monthlySettings=null,monthlyAttendance=[],monthlyPerformance=[],monthlyUnauthorized=[],monthlyCalculations=[],monthlyInputsDirty=false;
 function status(id,message,type){const el=$(id);el.textContent=message;el.classList.remove("hidden","error","success");if(type)el.classList.add(type)}
 function clearStatus(id){$(id).classList.add("hidden")}
 function profileFor(entry){const keys=new Set(entry.identityKeys||[]);const matches=profiles.filter(p=>(p.identityKeys||[]).some(k=>keys.has(k)));return matches.length===1?matches[0]:null}
