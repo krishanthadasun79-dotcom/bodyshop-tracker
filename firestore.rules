@@ -9,5 +9,98 @@ service cloud.firestore {
     match /privateTracker/{document=**} {
       allow read, write: if isOwner();
     }
+
+    function hasEmployeeAudit(targetCollection, targetId) {
+      return request.resource.data.lastAuditId is string
+        && existsAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId))
+        && getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.targetCollection == targetCollection
+        && getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.targetId == targetId
+        && getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.actorUid == request.auth.uid;
+    }
+
+    match /employeeProfiles/{employeeId} {
+      allow read: if isOwner();
+      allow create: if isOwner()
+        && request.resource.data.employeeId == employeeId
+        && request.resource.data.employeeNumber is string
+        && request.resource.data.employeeNumberKey is string
+        && existsAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey))
+        && getAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey)).data.employeeId == employeeId
+        && hasEmployeeAudit("employeeProfiles", employeeId);
+      allow update: if isOwner()
+        && resource.data.employeeId == employeeId
+        && request.resource.data.employeeId == employeeId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.employeeNumber is string
+        && request.resource.data.employeeNumberKey is string
+        && existsAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey))
+        && getAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey)).data.employeeId == employeeId
+        && hasEmployeeAudit("employeeProfiles", employeeId);
+      allow delete: if false;
+    }
+
+    match /employeeNumberIndex/{numberKey} {
+      allow read: if isOwner();
+      allow create, update: if isOwner()
+        && request.resource.data.employeeId is string
+        && request.resource.data.employeeNumber is string;
+      allow delete: if isOwner();
+    }
+
+    match /employeeProfilePhotos/{employeeId} {
+      allow read: if isOwner();
+      allow create, update: if isOwner()
+        && request.resource.data.employeeId == employeeId
+        && request.resource.data.imageDataUrl is string
+        && request.resource.data.imageDataUrl.size() <= 750000
+        && hasEmployeeAudit("employeeProfilePhotos", employeeId);
+      allow delete: if false;
+    }
+
+    match /employeeAuditLogs/{auditId} {
+      allow read: if isOwner();
+      allow create: if isOwner()
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.targetCollection is string
+        && request.resource.data.targetId is string
+        && request.resource.data.action is string;
+      allow update, delete: if false;
+    }
+
+    match /employeeJobRecords/{recordId} {
+      allow read, write: if isOwner();
+    }
+
+    match /employeeDelayAttributions/{attributionId} {
+      allow read, write: if isOwner();
+    }
+
+    match /employeeQualityIssues/{issueId} {
+      allow read, write: if isOwner();
+    }
+
+    match /employeeAttendanceRecords/{recordId} {
+      allow read, write: if isOwner();
+    }
+
+    match /employeeUnauthorizedLeave/{absenceId} {
+      allow read, write: if isOwner();
+    }
+
+    match /employeeMonthlyCycles/{monthId} {
+      allow read, write: if isOwner();
+    }
+
+    match /employeeMonthlyPerformance/{performanceId} {
+      allow read, write: if isOwner();
+    }
+
+    match /employeeScoringSettings/{settingsId} {
+      allow read, write: if isOwner();
+    }
+
+    match /employeeAwards/{awardId} {
+      allow read, write: if isOwner();
+    }
   }
 }
