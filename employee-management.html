@@ -239,7 +239,7 @@ async function saveQualityDecision(decision){
     action:decision==="verify"?"quality-issue-verified":"quality-issue-rejected",
     actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),
     before:current,after:update});
-   if(correctionCreated)tx.set(correctionRef,{...((await Promise.resolve({})).data||{})},{merge:true});
+
   });
   $("qualityReviewEditor").classList.add("hidden");selectedQualityIssue=null;
   await loadData();
