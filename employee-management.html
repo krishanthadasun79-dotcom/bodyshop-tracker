@@ -800,6 +800,7 @@ $("rosterList").addEventListener("click",e=>{
  });
  $("saveSettingsBtn").addEventListener("click",saveScoringSettings);
  $("saveMonthlyInputsBtn").addEventListener("click",saveMonthlyInputs);
+ $("addUnauthorizedAbsenceBtn").addEventListener("click",saveUnauthorizedAbsence);
 $("profileForm").addEventListener("submit",saveProfile);
 $("refreshBtn").addEventListener("click",()=>loadData().catch(err=>status("pageStatus",err.message,"error")));
 $("closeEditorBtn").addEventListener("click",()=>$("editorPanel").classList.add("hidden"));
