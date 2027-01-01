@@ -6,6 +6,17 @@ service cloud.firestore {
         && request.auth.token.email == "krishanthadasun79@gmail.com"
         && request.auth.token.email_verified == true;
     }
+
+    function isFrontDesk() {
+      return request.auth != null
+        && request.auth.uid in [
+          "ICBo0Yowmkghb28ZkKUiSgFlpZl1",
+          "zl8nrHOnDpWJf0FJcHW67jZK3ax1",
+          "0dvgXu6g4qSncyYGlfbBWz0z7ut1",
+          "OCvlNsZm1nXoXwVqmkntsjVcZDv2",
+          "5AKQnZQcTAZsJ7HX0rkctDs0Er82"
+        ];
+    }
     match /privateTracker/{document=**} {
       allow read, write: if isOwner();
     }
@@ -63,7 +74,12 @@ service cloud.firestore {
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.targetCollection is string
         && request.resource.data.targetId is string
-        && request.resource.data.action is string;
+        && request.resource.data.action is string
+        || isFrontDesk()
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.targetCollection == "employeeQualityIssues"
+        && request.resource.data.targetId is string
+        && request.resource.data.action in ["quality-issue-created", "quality-issue-updated"];
       allow update, delete: if false;
     }
 
@@ -80,8 +96,37 @@ service cloud.firestore {
     }
 
     match /employeeQualityIssues/{issueId} {
-      allow read: if isOwner();
-      allow create, update: if isOwner() && hasEmployeeAudit("employeeQualityIssues", issueId);
+      allow read: if isOwner() || isFrontDesk();
+      allow create: if isOwner()
+        && hasEmployeeAudit("employeeQualityIssues", issueId)
+        || isFrontDesk()
+        && request.resource.data.keys().hasOnly([
+          "sourceVehicleId", "jobCardNumber", "registration", "reportedAt",
+          "concernDate", "reporterName", "source", "description", "issueCategory",
+          "severity", "reworkRequired", "status", "createdAt", "createdBy",
+          "updatedAt", "updatedBy", "lastAuditId"
+        ])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.status == "Pending verification"
+        && request.resource.data.description is string
+        && request.resource.data.registration is string
+        && request.resource.data.jobCardNumber is string
+        && hasEmployeeAudit("employeeQualityIssues", issueId);
+      allow update: if isOwner()
+        && hasEmployeeAudit("employeeQualityIssues", issueId)
+        || isFrontDesk()
+        && resource.data.status == "Pending verification"
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "sourceVehicleId", "jobCardNumber", "registration", "reportedAt",
+          "concernDate", "reporterName", "source", "description", "issueCategory",
+          "severity", "reworkRequired", "updatedAt", "updatedBy", "lastAuditId"
+        ])
+        && request.resource.data.updatedBy == request.auth.uid
+        && hasEmployeeAudit("employeeQualityIssues", issueId);
       allow delete: if false;
     }
 
