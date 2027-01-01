@@ -272,7 +272,7 @@ async function loadMonthData(){
  ]);
  monthlyAttendance=result[0].docs.map(d=>({id:d.id,...d.data()}));
  monthlyPerformance=result[1].docs.map(d=>({id:d.id,...d.data()}));
- monthlyUnauthorized=result[2].docs.map(d=>({id:d.id,...d.data()}));renderUnauthorizedAbsences();renderCorrections();
+ monthlyUnauthorized=result[2].docs.map(d=>({id:d.id,...d.data()}));if(!$("absenceDate").value||!$("absenceDate").value.startsWith(month+"-"))$("absenceDate").value=month+"-01";renderUnauthorizedAbsences();renderCorrections();
  monthlyCycle=result[3].exists?result[3].data():null;
  const settings=result[4].docs.map(d=>({id:d.id,...d.data()})).filter(s=>String(s.effectiveFrom||"")<=month).sort((a,b)=>String(b.effectiveFrom).localeCompare(String(a.effectiveFrom)));
  monthlySettings=settings[0]||{effectiveFrom:month,standardDailyHours:8,weights:defaultWeights()};
