@@ -77,11 +77,11 @@ const OWNER_EMAIL="krishanthadasun79@gmail.com";
 const firebaseConfig={apiKey:"AIzaSyBru-9Tx7JQkxmtHH2xsTh8sqxZU-OFXI8",authDomain:"bodyshop-tracker-eac50.firebaseapp.com",projectId:"bodyshop-tracker-eac50",storageBucket:"bodyshop-tracker-eac50.firebasestorage.app",messagingSenderId:"544192469113",appId:"1:544192469113:web:74aae9e58879d080dadca8",measurementId:"G-7WECPZWDXK"};
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore(),trackerRef=db.collection("privateTracker").doc("ownerData");
-const profilesRef=db.collection("employeeProfiles"),numbersRef=db.collection("employeeNumberIndex"),photosRef=db.collection("employeeProfilePhotos"),auditRef=db.collection("employeeAuditLogs"),qualityRef=db.collection("employeeQualityIssues"),cyclesRef=db.collection("employeeMonthlyCycles"),correctionsRef=db.collection("employeeScoreCorrections");
+const profilesRef=db.collection("employeeProfiles"),numbersRef=db.collection("employeeNumberIndex"),photosRef=db.collection("employeeProfilePhotos"),auditRef=db.collection("employeeAuditLogs"),qualityRef=db.collection("employeeQualityIssues"),cyclesRef=db.collection("employeeMonthlyCycles"),correctionsRef=db.collection("employeeScoreCorrections"),jobRecordsRef=db.collection("employeeJobRecords"),delayRef=db.collection("employeeDelayAttributions");
 const $=id=>document.getElementById(id);
 const esc=value=>String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const categories=EmployeeManagementProfiles.VALID_CATEGORIES;
-let user=null,roster=[],profiles=[],photos={},qualityIssues=[],corrections=[],selectedRoster=null,selectedProfile=null,selectedQualityIssue=null,existingPhotoUrl="",photoData=null;
+let user=null,roster=[],profiles=[],photos={},qualityIssues=[],corrections=[],jobRecords=[],delayAttributions=[],selectedRoster=null,selectedProfile=null,selectedQualityIssue=null,selectedDelayJob=null,existingPhotoUrl="",photoData=null;
 function status(id,message,type){const el=$(id);el.textContent=message;el.classList.remove("hidden","error","success");if(type)el.classList.add(type)}
 function clearStatus(id){$(id).classList.add("hidden")}
 function profileFor(entry){const keys=new Set(entry.identityKeys||[]);const matches=profiles.filter(p=>(p.identityKeys||[]).some(k=>keys.has(k)));return matches.length===1?matches[0]:null}
@@ -125,14 +125,16 @@ $("profilePhoto").addEventListener("change",async()=>{
 });
 async function loadData(){
  status("pageStatus","Reading the current Tracker roster and employee profiles…");
- const results=await Promise.all([trackerRef.get(),profilesRef.get(),photosRef.get(),qualityRef.orderBy("reportedAt","desc").get(),correctionsRef.get()]);
+ const results=await Promise.all([trackerRef.get(),profilesRef.get(),photosRef.get(),qualityRef.orderBy("reportedAt","desc").get(),correctionsRef.get(),jobRecordsRef.get(),delayRef.get()]);
  if(!results[0].exists)throw new Error("The Tracker owner data document was not found.");
  roster=EmployeeManagementProfiles.collectRosterEmployees(results[0].data().workers||{});
  profiles=results[1].docs.map(d=>({employeeId:d.id,...d.data()}));photos={};
  results[2].docs.forEach(d=>photos[d.id]=d.data());
  qualityIssues=results[3].docs.map(d=>({id:d.id,...d.data()}));
  corrections=results[4].docs.map(d=>({id:d.id,...d.data()}));
- renderRoster();renderQualityIssues();renderCorrections();
+ jobRecords=results[5].docs.map(d=>({id:d.id,...d.data()}));
+ delayAttributions=results[6].docs.map(d=>({id:d.id,...d.data()}));
+ renderRoster();renderQualityIssues();renderCorrections();renderJobRecords();renderDelayReviews();
  status("pageStatus",roster.length+" current Tracker employees · "+profiles.length+" saved employee profiles. No Tracker roster or availability data has been changed.","success");
  renderQualityManagementStatus();
 }
