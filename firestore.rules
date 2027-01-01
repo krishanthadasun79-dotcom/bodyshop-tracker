@@ -117,6 +117,15 @@ service cloud.firestore {
         && request.resource.data.description is string
         && request.resource.data.registration is string
         && request.resource.data.jobCardNumber is string
+        && request.resource.data.sourceVehicleId is string
+        && request.resource.data.originalDeliveryDate is string
+        && request.resource.data.reportedAt is string
+        && request.resource.data.concernDate is string
+        && request.resource.data.reporterName is string
+        && request.resource.data.issueCategory is string
+        && request.resource.data.source in ["Customer", "Workshop inspection", "Other"]
+        && request.resource.data.severity in ["Low", "Medium", "High", "Critical"]
+        && request.resource.data.reworkRequired is bool
         && hasEmployeeAudit("employeeQualityIssues", issueId);
       allow update: if isOwner()
         && hasEmployeeAudit("employeeQualityIssues", issueId)
@@ -131,6 +140,18 @@ service cloud.firestore {
           "severity", "reworkRequired", "updatedAt", "updatedBy", "lastAuditId"
         ])
         && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.description is string
+        && request.resource.data.registration is string
+        && request.resource.data.jobCardNumber is string
+        && request.resource.data.sourceVehicleId is string
+        && request.resource.data.originalDeliveryDate is string
+        && request.resource.data.reportedAt is string
+        && request.resource.data.concernDate is string
+        && request.resource.data.reporterName is string
+        && request.resource.data.issueCategory is string
+        && request.resource.data.source in ["Customer", "Workshop inspection", "Other"]
+        && request.resource.data.severity in ["Low", "Medium", "High", "Critical"]
+        && request.resource.data.reworkRequired is bool
         && hasEmployeeAudit("employeeQualityIssues", issueId);
       allow delete: if false;
     }
