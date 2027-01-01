@@ -464,10 +464,10 @@ async function approveMonthlyResults(){
  for(const performance of records){
   const profile=profiles.find(p=>p.employeeId===performance.employeeId);
   const award=awardWinners.find(x=>x.record.employeeId===performance.employeeId);
-  const performanceRef=performanceRef.doc(performance.id),audit=auditRef.doc();
+  const performanceDocRef=performanceRef.doc(performance.id),audit=auditRef.doc();
   const update={approvedSnapshot:true,status:"Approved",approvedAt:now,approvedBy:user.uid,
    awardType:award?award.type:null,finalTotalScore:performance.finalTotalScore,finalPoints:performance.finalPoints,lastAuditId:audit.id};
-  batch.update(performanceRef,update);
+  batch.update(performanceDocRef,update);
   batch.set(audit,{targetCollection:"employeeMonthlyPerformance",targetId:performance.id,action:"monthly-performance-approved",
    actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:performance,after:update});
  }
@@ -903,6 +903,8 @@ $("rosterList").addEventListener("click",e=>{
  });
  $("saveSettingsBtn").addEventListener("click",saveScoringSettings);
  $("saveMonthlyInputsBtn").addEventListener("click",saveMonthlyInputs);
+ $("approveMonthlyBtn").addEventListener("click",approveMonthlyResults);
+ $("publishMonthlyBtn").addEventListener("click",publishMonthlyResults);
  $("addUnauthorizedAbsenceBtn").addEventListener("click",saveUnauthorizedAbsence);
 $("profileForm").addEventListener("submit",saveProfile);
 $("refreshBtn").addEventListener("click",()=>loadData().catch(err=>status("pageStatus",err.message,"error")));
