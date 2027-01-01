@@ -182,3 +182,17 @@ test("late-arrival count cannot exceed scheduled working days", () => {
     unauthorizedAbsenceDates: [], lateArrivals: 32
   }), /cannot exceed scheduled working days/);
 });
+
+test("weighted attribution accepts job record IDs and source vehicle IDs", () => {
+  const result = engine.weightedJobRate(
+    ["vehicle-1", "vehicle-2"],
+    [
+      { sourceVehicleId: "vehicle-1", weight: 1, verified: true, approved: true },
+      { jobRecordId: "vehicle-2", weight: 0.5, verified: true, approved: true }
+    ],
+    { requireVerified: true, requireApproved: true }
+  );
+  assert.equal(result.eligibleJobs, 2);
+  assert.equal(result.weightedJobs, 1.5);
+  assert.equal(result.rate, 75);
+});
