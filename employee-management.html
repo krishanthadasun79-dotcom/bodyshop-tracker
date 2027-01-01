@@ -138,6 +138,137 @@ async function loadData(){
  status("pageStatus",roster.length+" current Tracker employees · "+profiles.length+" saved employee profiles. No Tracker roster or availability data has been changed.","success");
  renderQualityManagementStatus();
 }
+function getDeliveredStageDate(vehicle){
+ const history=Array.isArray(vehicle.stageHistory)?vehicle.stageHistory.filter(x=>x&&x.stage==="Delivered"):[];
+ const latest=history.length?history[history.length-1]:null;
+ return String(latest?.dateTime||latest?.date||vehicle.completedAt||vehicle.completedDate||vehicle.updatedDate||"");
+}
+function findProfileForWorker(role,name){
+ const raw=role+"|"+String(name).trim();
+ const canonical=EmployeeManagementProfiles.canonicalWorkerKey(role,name);
+ return profiles.find(p=>(p.identityKeys||[]).some(k=>k===raw||EmployeeManagementProfiles.canonicalWorkerKey(k.split("|")[0],k.split("|").slice(1).join("|"))===canonical));
+}
+async function syncDeliveredJobs(){
+ const button=$("syncDeliveredJobsBtn");button.disabled=true;
+ status("jobSyncStatus","Checking delivered Tracker vehicles and existing snapshots…");
+ try{
+  const snap=await trackerRef.get();if(!snap.exists)throw new Error("Tracker owner data was not found.");
+  const vehicles=Array.isArray(snap.data().vehicles)?snap.data().vehicles:[];
+  const existing=new Set(jobRecords.map(x=>x.sourceVehicleId||x.id));
+  const roleKeys=["technician","panelbeater","painter","detailer","tirealignment"];
+  const candidates=vehicles.filter(v=>v&&v.stage==="Delivered"&&v.id&&!existing.has(String(v.id)));
+  const pending=[],skipped=[];
+  for(const vehicle of candidates){
+   const actual=getDeliveredStageDate(vehicle);
+   if(!actual||!String(actual).slice(0,7).match(/^\d{4}-\d{2}$/)){skipped.push(String(vehicle.registration||vehicle.id)+" (missing Delivered date)");continue}
+   const expected=String(vehicle.delivery||"");
+   const actualMs=Date.parse(actual),expectedMs=expected?Date.parse(expected):NaN;
+   const isLate=Number.isFinite(expectedMs)&&Number.isFinite(actualMs)&&actualMs>expectedMs;
+   const employeeIdsByCategory={},identityKeysByCategory={},unmappedWorkerKeys=[];
+   roleKeys.forEach(role=>{
+    const names=Array.isArray(vehicle[role])?vehicle[role]:[];
+    identityKeysByCategory[role]=names.map(name=>role+"|"+String(name).trim());
+    employeeIdsByCategory[role]=names.map(name=>{
+     const profile=findProfileForWorker(role,name);
+     if(!profile){unmappedWorkerKeys.push(role+"|"+String(name));return null}
+     return profile.employeeId;
+    }).filter(Boolean);
+   });
+   const employeeIds=[...new Set(Object.values(employeeIdsByCategory).flat())];
+   const performanceMonth=String(actual).slice(0,7);
+   const record={
+    sourceVehicleId:String(vehicle.id),jobCardNumber:String(vehicle.jobcard||""),registration:String(vehicle.registration||""),
+    make:String(vehicle.make||""),model:String(vehicle.model||""),originalExpectedDeliveryAt:expected||null,
+    actualDeliveredAt:actual,performanceMonth:performanceMonth,deliveryStatus:"Delivered",eligibleForScoring:true,
+    employeeIdsByCategory:employeeIdsByCategory,trackerIdentityKeysByCategory:identityKeysByCategory,
+    employeeIds:employeeIds,unmappedWorkerKeys:unmappedWorkerKeys,
+    isLate:isLate,delayReviewStatus:!expected||!Number.isFinite(expectedMs)?"Missing expected delivery date":isLate?"Pending review":"On time",
+    delayAssessment:null,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid
+   };
+   const jobRef=jobRecordsRef.doc(String(vehicle.id)),auditDoc=auditRef.doc();
+   record.lastAuditId=auditDoc.id;
+   pending.push({jobRef,auditDoc,record});
+  }
+  for(let start=0;start<pending.length;start+=200){
+   const batch=db.batch();
+   pending.slice(start,start+200).forEach(item=>{
+    batch.set(item.jobRef,item.record);
+    batch.set(item.auditDoc,{targetCollection:"employeeJobRecords",targetId:item.jobRef.id,action:"job-snapshot-created",actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:item.record});
+   });
+   await batch.commit();
+  }
+  await loadData();
+  status("jobSyncStatus",pending.length+" delivered job snapshot(s) created. "+skipped.length+" vehicle(s) skipped because no Delivered date was recorded. Existing snapshots were left unchanged.",skipped.length?"error":"success");
+  if(skipped.length)status("jobSyncStatus",skipped.slice(0,8).join(" · "),"error");
+ }catch(err){status("jobSyncStatus",err.message||"Unable to sync delivered jobs.","error")}
+ finally{button.disabled=false}
+}
+function renderJobRecords(){
+ const target=$("jobRegisterList");if(!target)return;
+ const pending=jobRecords.filter(x=>x.delayReviewStatus==="Pending review").length;
+ const missing=jobRecords.filter(x=>x.delayReviewStatus==="Missing expected delivery date").length;
+ const onTime=jobRecords.filter(x=>x.delayReviewStatus==="On time").length;
+ target.innerHTML='<div class="person"><div class="person-info"><strong>'+jobRecords.length+' delivered job snapshot(s)</strong><small>'+onTime+' on time · '+pending+' late awaiting review · '+missing+' missing expected delivery date</small></div></div>';
+}
+function renderDelayReviews(){
+ const target=$("delayReviewList");if(!target)return;
+ const unresolved=jobRecords.filter(x=>x.delayReviewStatus==="Pending review"||x.delayReviewStatus==="Missing expected delivery date");
+ if(!unresolved.length){target.innerHTML='<p class="hint">No delivery delays are awaiting management review.</p>';return}
+ target.innerHTML=unresolved.map(job=>{
+  const needsDate=job.delayReviewStatus==="Missing expected delivery date";
+  const action=needsDate?"":'<button type="button" data-review-delay="'+esc(job.id)+'">Review delay</button>';
+  return '<article class="person"><div class="person-info"><strong>'+esc(job.registration||"Vehicle")+' · '+esc(job.jobCardNumber||"No job card")+'</strong><small>'+esc(job.performanceMonth||"Month missing")+' · Expected '+esc(job.originalExpectedDeliveryAt||"Not recorded")+'</small><small>Delivered '+esc(job.actualDeliveredAt||"Not recorded")+' · '+esc(job.delayReviewStatus)+'</small><small>Assigned: '+esc((job.employeeIds||[]).map(id=>profiles.find(p=>p.employeeId===id)?.name||id).join(", ")||"No mapped employees")+'</small></div>'+action+'</article>';
+ }).join("");
+}
+function renderDelayEmployees(job){
+ const assigned=new Set(job.employeeIds||[]);
+ const list=profiles.filter(p=>assigned.has(p.employeeId));
+ $("delayEmployeePicker").innerHTML=list.map(profile=>'<label class="check"><input type="checkbox" data-delay-employee value="'+esc(profile.employeeId)+'">'+esc(profile.name)+' · '+esc(profile.jobCategories.map(categoryLabel).join(", "))+'</label>').join("")||'<p class="hint">No mapped employees are assigned to this job. Use External-only if no employee is responsible.</p>';
+}
+function toggleDelayEmployees(){
+ const external=$("delayClassification").value==="external-only";
+ $("delayEmployeePicker").classList.toggle("hidden",external);
+ $("delayExternalHint").textContent=external?"External-only delays remain eligible jobs but add zero employee responsibility weight.":"Select every employee management confirms was responsible. Each selected employee receives the full weight.";
+}
+function openDelayReview(job){
+ if(!job||job.delayReviewStatus!=="Pending review")return;
+ selectedDelayJob=job;
+ $("delayReviewContext").textContent=job.registration+" · "+job.jobCardNumber+" · Expected "+job.originalExpectedDeliveryAt+" · Delivered "+job.actualDeliveredAt;
+ $("delayClassification").value="employee-related";$("delayManagementRemarks").value="";
+ renderDelayEmployees(job);toggleDelayEmployees();clearStatus("delayReviewStatus");
+ $("delayReviewEditor").classList.remove("hidden");$("delayReviewEditor").scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function saveDelayAssessment(){
+ const job=selectedDelayJob;if(!job)return;
+ const classification=$("delayClassification").value,remarks=$("delayManagementRemarks").value.trim();
+ const selected=[...document.querySelectorAll("[data-delay-employee]:checked")].map(x=>profiles.find(p=>p.employeeId===x.value)).filter(Boolean);
+ if(!remarks){status("delayReviewStatus","Management reason is required.","error");return}
+ if(classification!=="external-only"&&!selected.length){status("delayReviewStatus","Select one or more responsible employees, or choose External-only.","error");return}
+ const weight=classification==="employee-related"?1:classification==="mixed"?0.5:0;
+ const jobRef=jobRecordsRef.doc(job.id),jobAudit=auditRef.doc();
+ const attributionDocs=selected.map(profile=>({ref:delayRef.doc(),audit:auditRef.doc(),profile}));
+ const button=$("saveDelayReviewBtn");button.disabled=true;status("delayReviewStatus","Saving delay assessment and audit records…");
+ try{
+  await db.runTransaction(async tx=>{
+   const snap=await tx.get(jobRef);if(!snap.exists)throw new Error("This job snapshot no longer exists.");
+   const current=snap.data();if(current.delayReviewStatus!=="Pending review")throw new Error("This delay has already been reviewed.");
+   const assessment={classification:classification,weight:weight,reason:remarks,employeeIds:selected.map(p=>p.employeeId),reviewedBy:user.uid,reviewedAt:firebase.firestore.FieldValue.serverTimestamp()};
+   const updated={delayAssessment:assessment,delayReviewStatus:"Reviewed",updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid,lastAuditId:jobAudit.id};
+   tx.update(jobRef,updated);
+   tx.set(jobAudit,{targetCollection:"employeeJobRecords",targetId:job.id,action:"delay-assessment-reviewed",actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:current.delayAssessment||null,after:updated});
+   attributionDocs.forEach(item=>{
+    const record={jobId:job.sourceVehicleId,jobRecordId:job.id,employeeId:item.profile.employeeId,employeeName:item.profile.name,
+     performanceMonth:job.performanceMonth,classification:classification,weight:weight,approved:true,reviewedBy:user.uid,
+     reviewedAt:firebase.firestore.FieldValue.serverTimestamp(),reason:remarks,lastAuditId:item.audit.id};
+    tx.set(item.ref,record);
+    tx.set(item.audit,{targetCollection:"employeeDelayAttributions",targetId:item.ref.id,action:"delay-attribution-created",
+     actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:record});
+   });
+  });
+  $("delayReviewEditor").classList.add("hidden");selectedDelayJob=null;await loadData();
+ }catch(err){status("delayReviewStatus",err.message||"Unable to save delay assessment.","error")}
+ finally{button.disabled=false}
+}
 function renderQualityManagementStatus(){
  const pending=qualityIssues.filter(x=>x.status==="Pending verification").length;
  const correctionsPending=corrections.filter(x=>x.status==="Pending management approval").length;
