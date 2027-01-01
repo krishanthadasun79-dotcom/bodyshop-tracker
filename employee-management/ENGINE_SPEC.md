@@ -76,6 +76,7 @@ The calculation engine returns an incomplete result when a measure cannot be cal
 - `employeeUnauthorizedLeave`
 - `employeeScoringSettings`
 - `employeeAwards`
+- `employeeScoreCorrections`
 - `employeeAuditLogs`
 
 ## Next implementation stages
