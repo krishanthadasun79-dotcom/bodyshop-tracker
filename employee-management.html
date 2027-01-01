@@ -382,7 +382,7 @@ function calculateMonthlyResults(){
  const ranked=results.filter(x=>x.complete).sort((a,b)=>b.totalScore-a.totalScore);
  $("monthlyRanking").innerHTML=ranked.slice(0,3).map((x,i)=>'<article class="person"><div class="person-info"><strong>#'+(i+1)+' '+esc(x.profile.name)+'</strong><small>'+x.totalScore.toFixed(2)+' / 100</small></div></article>').join("")||'<p class="hint">Rankings will appear when complete scores are available.</p>';
  if(monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status))return results;
- status("monthlyStatus",(cycleReady?"Ready for Review":"Pending Inputs")+" · "+results.filter(x=>!x.complete).length+" employee score(s) incomplete · "+unresolved+" delivery review(s) pending · "+pendingQuality+" quality issue(s) awaiting verification · "+unmapped+" job(s) with unmapped employees.",cycleReady?"success":"");
+ status("monthlyStatus",(cycleReady?"Ready for Review":"Pending Inputs")+(monthlyInputsDirty||settingsDirty?" · Unsaved changes; save before approval":"")+" · "+results.filter(x=>!x.complete).length+" employee score(s) incomplete · "+unresolved+" delivery review(s) pending · "+pendingQuality+" quality issue(s) awaiting verification · "+unmapped+" job(s) with unmapped employees.",cycleReady&&!monthlyInputsDirty&&!settingsDirty?"success":"");
  return results;
 }
 async function saveMonthlyInputs(){
