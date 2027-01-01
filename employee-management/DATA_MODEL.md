@@ -36,7 +36,8 @@ Collection: `employeeJobRecords/{jobRecordId}`
 - `performanceMonth`: month derived from the original actual delivery date.
 - `employeeIdsByCategory`: employee IDs assigned to the job, captured as a snapshot at delivery.
 - `trackerIdentityKeysByCategory`: original role-name keys for traceability.
-- `eligibleForScoring`: true for successfully Delivered jobs; false for Job not done and other explicitly excluded records.\n- `isLate`, `delayReviewStatus` (On time / Pending review / Reviewed / Missing expected delivery date), and `delayAssessment` containing classification, weight, responsible employee IDs, review actor/time and remarks.
+- `eligibleForScoring`: true for successfully Delivered jobs; false for Job not done and other explicitly excluded records.
+- `isLate`, `delayReviewStatus` (On time / Pending review / Reviewed / Missing expected delivery date), and `delayAssessment` containing classification, weight, responsible employee IDs, review actor/time and remarks.
 - `dateRevisionHistory`: append-only original/revised expected dates, reason, actor and timestamp.
 - `createdAt`, `createdBy`.
 
