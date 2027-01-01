@@ -59,18 +59,18 @@ An external-only job has zero employee attribution but remains in the denominato
 
 Collection: `employeeQualityIssues/{issueId}`
 
-Each defect is a separate document and links to one original job record.
+Each defect is a separate document and links to one original job record (initially by Tracker vehicle ID, job card, registration and original delivery date; management confirms the job link during verification).
 
 - Source: `jobRecordId`, `sourceVehicleId`, `jobCardNumber`, `registration`.
 - Dates: `reportedAt`, `concernDate`, `verifiedAt`, `rectifiedAt`, `closedAt`.
 - Reporter: `reportedBy`, `reporterName`, `source` (Customer / Workshop inspection / Other).
 - Defect: `description`, `issueCategory`, `severity`, `reworkRequired`.
 - Responsibility: `attributions[]` containing `employeeId`, `jobCategory`, `classification`, `weight`, `managementRemarks`.
-- `performanceMonth`: copied from the original job's delivery month, never from the complaint date.
+- `originalDeliveryDate`: immutable delivery-date reference copied from the Tracker's Delivered stage history.\n- `performanceMonth`: set by management from the original delivery date, never from the complaint date. Front Office cannot set or edit this field.
 - Workflow: `status` (Pending verification / Verified / Rejected / Rectification in progress / Closed).
 - `createdAt`, `createdBy`, `updatedAt`, `updatedBy`.
 
-Front Office and management may submit and edit issue-description/reporting fields. Only management may verify/reject, classify responsibility, attribute employees, change scoring weight, or approve a correction to a previously approved month. A customer concern or existing Tracker `concerns` note is never automatically a verified quality issue.
+Front Office and management may submit and edit issue-description/reporting fields while an issue is Pending verification. Front Office cannot set the performance month, verify/reject, classify responsibility, attribute employees or change scoring weight. Only management may perform those actions or approve a correction to a previously approved month. A customer concern or existing Tracker `concerns` note is never automatically a verified quality issue.
 
 For scoring, include only verified and management-approved attributions. Multiple defects for the same employee and same job are retained as separate issue documents but collapse to one weighted employee/job entry for that employee's monthly numerator.
 
