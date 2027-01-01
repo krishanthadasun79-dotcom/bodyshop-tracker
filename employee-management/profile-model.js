@@ -48,7 +48,7 @@
         }
         const entry = grouped.get(personKey);
         entry.identityKeys.add(roleKey + "|" + name);
-        entry.jobCategories.add(roleKey);
+        entry.jobCategories.add(identityKey.split("|")[0]);
       });
     });
     return Array.from(grouped.entries()).map(function (pair) {
