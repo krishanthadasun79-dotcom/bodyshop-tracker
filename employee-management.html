@@ -91,6 +91,7 @@ button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="./employee-management/profile-model.js"></script>
+<script src="./employee-management/engine.js"></script>
 <script>
 (function(){
 "use strict";
@@ -98,11 +99,11 @@ const OWNER_EMAIL="krishanthadasun79@gmail.com";
 const firebaseConfig={apiKey:"AIzaSyBru-9Tx7JQkxmtHH2xsTh8sqxZU-OFXI8",authDomain:"bodyshop-tracker-eac50.firebaseapp.com",projectId:"bodyshop-tracker-eac50",storageBucket:"bodyshop-tracker-eac50.firebasestorage.app",messagingSenderId:"544192469113",appId:"1:544192469113:web:74aae9e58879d080dadca8",measurementId:"G-7WECPZWDXK"};
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore(),trackerRef=db.collection("privateTracker").doc("ownerData");
-const profilesRef=db.collection("employeeProfiles"),numbersRef=db.collection("employeeNumberIndex"),photosRef=db.collection("employeeProfilePhotos"),auditRef=db.collection("employeeAuditLogs"),qualityRef=db.collection("employeeQualityIssues"),cyclesRef=db.collection("employeeMonthlyCycles"),correctionsRef=db.collection("employeeScoreCorrections"),jobRecordsRef=db.collection("employeeJobRecords"),delayRef=db.collection("employeeDelayAttributions");
+const profilesRef=db.collection("employeeProfiles"),numbersRef=db.collection("employeeNumberIndex"),photosRef=db.collection("employeeProfilePhotos"),auditRef=db.collection("employeeAuditLogs"),qualityRef=db.collection("employeeQualityIssues"),cyclesRef=db.collection("employeeMonthlyCycles"),correctionsRef=db.collection("employeeScoreCorrections"),jobRecordsRef=db.collection("employeeJobRecords"),delayRef=db.collection("employeeDelayAttributions"),attendanceRef=db.collection("employeeAttendanceRecords"),performanceRef=db.collection("employeeMonthlyPerformance"),settingsRef=db.collection("employeeScoringSettings"),unauthorizedRef=db.collection("employeeUnauthorizedLeave");
 const $=id=>document.getElementById(id);
 const esc=value=>String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const categories=EmployeeManagementProfiles.VALID_CATEGORIES;
-let user=null,roster=[],profiles=[],photos={},qualityIssues=[],corrections=[],jobRecords=[],delayAttributions=[],selectedRoster=null,selectedProfile=null,selectedQualityIssue=null,selectedDelayJob=null,existingPhotoUrl="",photoData=null;
+let user=null,roster=[],profiles=[],photos={},qualityIssues=[],corrections=[],jobRecords=[],delayAttributions=[],selectedRoster=null,selectedProfile=null,selectedQualityIssue=null,selectedDelayJob=null,existingPhotoUrl="",photoData=null,trackerData=null,monthlyCycle=null,monthlySettings=null,monthlyAttendance=[],monthlyPerformance=[],monthlyUnauthorized=[],monthlyCalculations=[];
 function status(id,message,type){const el=$(id);el.textContent=message;el.classList.remove("hidden","error","success");if(type)el.classList.add(type)}
 function clearStatus(id){$(id).classList.add("hidden")}
 function profileFor(entry){const keys=new Set(entry.identityKeys||[]);const matches=profiles.filter(p=>(p.identityKeys||[]).some(k=>keys.has(k)));return matches.length===1?matches[0]:null}
