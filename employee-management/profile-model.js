@@ -22,6 +22,16 @@
     return clean(value).toLocaleLowerCase("en");
   }
 
+  function normaliseEmployeeNumber(value) {
+    return clean(value).toLocaleLowerCase("en");
+  }
+
+  function employeeNumberDocumentId(value) {
+    const key = normaliseEmployeeNumber(value);
+    if (!key) throw new TypeError("Company employee number is required.");
+    return encodeURIComponent(key);
+  }
+
   function canonicalWorkerKey(role, name) {
     const key = clean(role).toLocaleLowerCase("en") + "|" + normaliseName(name);
     return ALIASES[key] || key;
@@ -123,7 +133,7 @@
     }
     const duplicate = existing.some(function (item) {
       return item && item.employeeId !== data.employeeId &&
-        clean(item.employeeNumber).toLocaleLowerCase("en") === employeeNumber.toLocaleLowerCase("en");
+        normaliseEmployeeNumber(item.employeeNumber) === normaliseEmployeeNumber(employeeNumber);
     });
     if (employeeNumber && duplicate) errors.push("Company employee number is already assigned to another profile.");
     return { valid: errors.length === 0, errors: errors };
@@ -136,6 +146,7 @@
     const record = {
       employeeId: id,
       employeeNumber: clean(data.employeeNumber),
+      employeeNumberKey: employeeNumberDocumentId(data.employeeNumber),
       name: clean(data.name),
       jobCategories: Array.from(new Set(Array.isArray(data.jobCategories) ? data.jobCategories : [])),
       experienceBaseYears: data.experienceBaseYears,
@@ -153,6 +164,8 @@
     ROLE_MAP: ROLE_MAP,
     VALID_CATEGORIES: VALID_CATEGORIES,
     canonicalWorkerKey: canonicalWorkerKey,
+    normaliseEmployeeNumber: normaliseEmployeeNumber,
+    employeeNumberDocumentId: employeeNumberDocumentId,
     collectRosterEmployees: collectRosterEmployees,
     calculateCompletedExperienceYears: calculateCompletedExperienceYears,
     validateProfile: validateProfile,
