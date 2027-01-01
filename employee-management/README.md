@@ -49,3 +49,16 @@ The Front Office development branch adds a Quality tab to `public/index.html`:
 - The Tracker development rules restrict Front Desk writes to the reporting fields only. Management verification and attribution remain owner-only.
 
 The Front Office form does not write to `privateTracker/ownerData`, employee profiles, monthly scores or awards.
+
+## Management quality verification
+
+The owner-only Employee Management page now lists Front Office quality reports and supports:
+
+- Verifying or rejecting a pending issue with mandatory management remarks.
+- Setting the performance month from the original Delivered-stage date, not the complaint date.
+- Assigning one or more responsible employees and the applicable job category.
+- Applying the full 100% or 50% responsibility weight to each selected employee; the weight is never divided.
+- Recording external-only issues with zero employee attribution.
+- Creating an audited score-correction request when the original month is already Approved or Published. Those attributions remain excluded from scoring until the monthly revision workflow approves the correction.
+
+The correction request is intentionally not auto-approved and does not overwrite an approved monthly score. The approval action will be completed with the monthly performance revision workflow.
