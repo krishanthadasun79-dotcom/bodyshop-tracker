@@ -52,7 +52,7 @@ service cloud.firestore {
       allow create, update: if isOwner()
         && request.resource.data.employeeId == employeeId
         && request.resource.data.imageDataUrl is string
-        && request.resource.data.imageDataUrl.size() <= 750000
+        && request.resource.data.imageDataUrl.size() <= 650000
         && hasEmployeeAudit("employeeProfilePhotos", employeeId);
       allow delete: if false;
     }
