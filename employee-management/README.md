@@ -35,3 +35,17 @@ The calculation and profile model do not require third-party packages.
 The new Firestore collections and rules are only represented in the development branch. No live collection or production rule has been created or changed. The page will not save profiles until the additive rules are reviewed and deployed.
 
 The repository currently has a Hosting configuration mismatch: `firebase.json` points to a `public/` directory, but the tracked repository contains the Tracker app at its root and no tracked `public/` directory. Resolve the actual deployment source before any Hosting deployment. Do not change the production configuration based on an assumption.
+
+## Front Office quality reporting
+
+The Front Office development branch adds a Quality tab to `public/index.html`:
+
+- Front Desk can report a concern against a vehicle currently marked Delivered in the Tracker.
+- The form snapshots the Tracker vehicle ID, job card, registration and original Delivered-stage date.
+- New reports remain Pending verification.
+- Front Desk can edit reporting details while the issue remains pending.
+- Front Desk cannot set the performance month, verify/reject an issue, assign employee responsibility or change scoring weights.
+- Each create/edit is written with a fresh append-only audit record in the same Firestore transaction.
+- The Tracker development rules restrict Front Desk writes to the reporting fields only. Management verification and attribution remain owner-only.
+
+The Front Office form does not write to `privateTracker/ownerData`, employee profiles, monthly scores or awards.
