@@ -347,7 +347,11 @@ async function saveMonthlyInputs(){
   batch.set(performanceAudit,{targetCollection:"employeeMonthlyPerformance",targetId:id,action:oldPerformance?"monthly-performance-recalculated":"monthly-performance-calculated",
    actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:oldPerformance,after:performanceRecord});
  });
- const allComplete=results.every(x=>x.complete);
+ const monthJobs=jobRecords.filter(j=>j.performanceMonth===month&&j.eligibleForScoring===true);
+ const unresolvedJobs=monthJobs.filter(j=>j.delayReviewStatus==="Pending review"||j.delayReviewStatus==="Missing expected delivery date").length;
+ const unmappedJobs=monthJobs.filter(j=>(j.unmappedWorkerKeys||[]).length>0).length;
+ const pendingQuality=qualityIssues.filter(q=>String(q.originalDeliveryDate||"").slice(0,7)===month&&q.status==="Pending verification").length;
+ const allComplete=results.length===profiles.length&&results.length>0&&results.every(x=>x.complete)&&unresolvedJobs===0&&unmappedJobs===0&&pendingQuality===0;
  const parts=monthParts(month),nextMonth=parts.month===12?1:parts.month+1,nextYear=parts.month===12?parts.year+1:parts.year;
  const cycleRecord={performanceMonth:month,status:allComplete?"Ready for Review":"Pending Inputs",
   inputWindowStart:localDateString(nextYear,nextMonth,1),inputWindowEnd:localDateString(nextYear,nextMonth,7),
