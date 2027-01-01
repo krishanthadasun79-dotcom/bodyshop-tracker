@@ -267,7 +267,7 @@ async function saveUnauthorizedAbsence(){
  }
  $("addUnauthorizedAbsenceBtn").disabled=true;
  try{
-  await batch.commit();$("absenceReason").value="";await loadMonthData();
+  await batch.commit();$("absenceReason").value="";await loadData();await loadMonthData();
   status("monthlyStatus",approvedMonth?"Absence recorded but excluded from the approved score. A correction request is pending management approval.":"Unauthorized absence recorded and included in attendance calculations.","success");
  }catch(err){status("monthlyStatus",err.message||"Unable to record unauthorized absence.","error")}
  finally{$("addUnauthorizedAbsenceBtn").disabled=false}
