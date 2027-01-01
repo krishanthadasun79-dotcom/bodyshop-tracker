@@ -295,6 +295,9 @@ async function loadMonthData(){
  const approved=monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status)||monthlyPerformance.some(x=>x.approvedSnapshot===true);
  if(approved)status("monthlyStatus","This month is "+(monthlyCycle?.status||"Approved")+" and locked. Historical approved records cannot be overwritten.","success");
 }
+function latestPerformanceFor(employeeId){
+ return monthlyPerformance.filter(x=>x.employeeId===employeeId).sort((a,b)=>(Number(b.revisionNumber)||1)-(Number(a.revisionNumber)||1))[0]||null;
+}
 function renderMonthlyTable(){
  const body=$("monthlyTableBody"),month=$("performanceMonth").value;
  if(!profiles.length){body.innerHTML='<tr><td colspan="9">Create employee profiles before entering monthly performance.</td></tr>';return}
@@ -305,7 +308,7 @@ function renderMonthlyTable(){
   const parts=monthParts(month),scheduled=Math.max(0,new Date(parts.year,parts.month,0).getDate()-new Set([...off,...leave]).size);
   const late=Number(attendanceRecord.lateArrivals||0),options=Array.from({length:scheduled+1},(_,n)=>'<option value="'+n+'" '+(n===late?"selected":"")+'>'+n+'</option>').join("");
   const calculatedAttendance=getAttendanceSnapshot(profile,late).attendance;
-  const perf=monthlyPerformance.find(x=>x.employeeId===profile.employeeId)||{};
+  const perf=latestPerformanceFor(profile.employeeId)||{};
   const attendance=approved&&attendanceRecord.attendedDays!=null?{attendedDays:attendanceRecord.attendedDays,hoursAttended:attendanceRecord.hoursAttended,scheduledWorkingDays:attendanceRecord.scheduledWorkingDays}:calculatedAttendance;
   return '<tr data-month-employee="'+esc(profile.employeeId)+'"><td><b>'+esc(profile.name)+'</b><small>'+esc(profile.employeeNumber||"No employee number")+'</small></td>'+
    '<td><input type="number" min="0" step="0.25" data-hours-sold value="'+(attendanceRecord.hoursSold??"")+'" '+(approved?"disabled":"")+'></td>'+
@@ -324,7 +327,7 @@ function calculateMonthlyResults(){
  const month=$("performanceMonth").value;if(!/^\d{4}-\d{2}$/.test(month))return [];
  const locked=monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status)||monthlyPerformance.some(x=>x.approvedSnapshot===true);
  if(locked){
-  const approvedRows=profiles.map(profile=>({profile,performance:monthlyPerformance.find(x=>x.employeeId===profile.employeeId)||null}))
+  const approvedRows=profiles.map(profile=>({profile,performance:latestPerformanceFor(profile.employeeId)}))
    .filter(x=>x.performance&&Number.isFinite(x.performance.finalTotalScore))
    .sort((a,b)=>b.performance.finalTotalScore-a.performance.finalTotalScore);
   $("monthlyRanking").innerHTML=approvedRows.slice(0,3).map((x,i)=>'<article class="person"><div class="person-info"><strong>#'+(i+1)+' '+esc(x.profile.name)+'</strong><small>'+x.performance.finalTotalScore.toFixed(2)+' / 100 · Approved snapshot</small></div></article>').join("");
@@ -397,7 +400,7 @@ async function saveMonthlyInputs(){
  results.forEach(item=>{
   const id=item.profile.employeeId+"_"+month,attendanceDoc=attendanceRef.doc(id),performanceDoc=performanceRef.doc(id);
   const oldAttendance=monthlyAttendance.find(x=>x.employeeId===item.profile.employeeId)||null;
-  const oldPerformance=monthlyPerformance.find(x=>x.employeeId===item.profile.employeeId)||null;
+  const oldPerformance=latestPerformanceFor(item.profile.employeeId);
   if(oldPerformance?.approvedSnapshot===true)throw new Error("An approved employee performance record cannot be overwritten.");
   const attendanceAudit=auditRef.doc(),performanceAudit=auditRef.doc();
   const now=firebase.firestore.FieldValue.serverTimestamp();
@@ -446,7 +449,7 @@ async function approveMonthlyResults(){
  const month=$("performanceMonth").value;
  if(!monthlyCycle||monthlyCycle.status!=="Ready for Review"){status("approvalStatus","The month must be Ready for Review before approval.","error");return}
  if(monthlyInputsDirty||settingsDirty){status("approvalStatus","Save all input and settings changes before approval.","error");return}
- const records=monthlyPerformance.filter(x=>x.completionState==="Complete"&&Number.isFinite(x.finalTotalScore));
+ const records=profiles.map(p=>latestPerformanceFor(p.employeeId)).filter(x=>x&&x.completionState==="Complete"&&Number.isFinite(x.finalTotalScore));
  if(records.length!==profiles.length||!records.length){status("approvalStatus","Every employee must have a complete monthly score before approval.","error");return}
  const ranked=records.slice().sort((a,b)=>b.finalTotalScore-a.finalTotalScore);
  if(ranked.length>1&&ranked[0].finalTotalScore===ranked[1].finalTotalScore){
