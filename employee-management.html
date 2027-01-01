@@ -207,6 +207,8 @@ function updateWeightsTotal(){
  $("weightsTotal").textContent="Total weight: "+total+" / 100"+(valid?" · Valid":" · Must total exactly 100; standard daily hours must be greater than zero");
  $("weightsTotal").classList.toggle("error",!valid);$("weightsTotal").classList.toggle("success",valid);
  $("saveSettingsBtn").disabled=!valid||!settings.effectiveFrom;
+ const locked=monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status);
+ $("saveMonthlyInputsBtn").disabled=!!locked||settingsDirty;
 }
 async function loadMonthData(){
  const month=$("performanceMonth").value;if(!/^\d{4}-\d{2}$/.test(month))return;
@@ -737,6 +739,15 @@ $("rosterList").addEventListener("click",e=>{
  $("saveDelayReviewBtn").addEventListener("click",saveDelayAssessment);
  $("delayReviewClose").addEventListener("click",()=>$("delayReviewEditor").classList.add("hidden"));
  $("cancelDelayReviewBtn").addEventListener("click",()=>$("delayReviewEditor").classList.add("hidden"));
+ $("performanceMonth").addEventListener("change",()=>{ $("settingsEffectiveFrom").value=$("performanceMonth").value;loadMonthData().catch(err=>status("monthlyStatus",err.message,"error")); });
+ $("monthlyTableBody").addEventListener("input",calculateMonthlyResults);
+ $("monthlyTableBody").addEventListener("change",calculateMonthlyResults);
+ ["standardDailyHours","settingsEffectiveFrom","weightHoursSold","weightEfficiency","weightUtilisation","weightProductivity","weightAttendance","weightOnTime","weightQuality"].forEach(id=>{
+  $(id).addEventListener("input",()=>{settingsDirty=true;updateWeightsTotal();calculateMonthlyResults()});
+  $(id).addEventListener("change",()=>{settingsDirty=true;updateWeightsTotal();calculateMonthlyResults()});
+ });
+ $("saveSettingsBtn").addEventListener("click",saveScoringSettings);
+ $("saveMonthlyInputsBtn").addEventListener("click",saveMonthlyInputs);
 $("profileForm").addEventListener("submit",saveProfile);
 $("refreshBtn").addEventListener("click",()=>loadData().catch(err=>status("pageStatus",err.message,"error")));
 $("closeEditorBtn").addEventListener("click",()=>$("editorPanel").classList.add("hidden"));
