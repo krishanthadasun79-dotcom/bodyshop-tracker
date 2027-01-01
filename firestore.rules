@@ -126,7 +126,7 @@ service cloud.firestore {
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          "sourceVehicleId", "jobCardNumber", "registration", "reportedAt",
+          "sourceVehicleId", "jobCardNumber", "registration", "originalDeliveryDate", "reportedAt",
           "concernDate", "reporterName", "source", "description", "issueCategory",
           "severity", "reworkRequired", "updatedAt", "updatedBy", "lastAuditId"
         ])
