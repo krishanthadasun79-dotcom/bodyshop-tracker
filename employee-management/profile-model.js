@@ -36,16 +36,17 @@
         const name = clean(rawName);
         if (!name) return;
         const identityKey = canonicalWorkerKey(roleKey, name);
-        const canonicalName = identityKey.split("|")[1]
+        const personKey = identityKey.split("|")[1];
+        const canonicalName = personKey
           .replace(/\b\w/g, function (letter) { return letter.toUpperCase(); });
-        if (!grouped.has(identityKey)) {
-          grouped.set(identityKey, {
+        if (!grouped.has(personKey)) {
+          grouped.set(personKey, {
             rosterName: canonicalName,
             identityKeys: new Set(),
             jobCategories: new Set()
           });
         }
-        const entry = grouped.get(identityKey);
+        const entry = grouped.get(personKey);
         entry.identityKeys.add(roleKey + "|" + name);
         entry.jobCategories.add(roleKey);
       });
