@@ -173,5 +173,14 @@ service cloud.firestore {
       allow create: if isOwner() && hasEmployeeAudit("employeeAwards", awardId);
       allow update, delete: if false;
     }
+
+    match /employeeScoreCorrections/{correctionId} {
+      allow read: if isOwner();
+      allow create: if isOwner() && hasEmployeeAudit("employeeScoreCorrections", correctionId);
+      allow update: if isOwner()
+        && resource.data.status == "Pending management approval"
+        && hasEmployeeAudit("employeeScoreCorrections", correctionId);
+      allow delete: if false;
+    }
   }
 }
