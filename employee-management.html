@@ -274,7 +274,7 @@ async function loadMonthData(){
  monthlyPerformance=result[1].docs.map(d=>({id:d.id,...d.data()}));
  monthlyUnauthorized=result[2].docs.map(d=>({id:d.id,...d.data()}));if(!$("absenceDate").value||!$("absenceDate").value.startsWith(month+"-"))$("absenceDate").value=month+"-01";renderUnauthorizedAbsences();renderCorrections();
  monthlyCycle=result[3].exists?result[3].data():null;
- const settings=result[4].docs.map(d=>({id:d.id,...d.data()})).filter(s=>String(s.effectiveFrom||"")<=month).sort((a,b)=>String(b.effectiveFrom).localeCompare(String(a.effectiveFrom)));
+ const settings=result[4].docs.map(d=>({id:d.id,...d.data()})).filter(s=>String(s.effectiveFrom||"")<=month).sort((a,b)=>String(b.effectiveFrom).localeCompare(String(a.effectiveFrom))||((b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0)));
  monthlySettings=settings[0]||{effectiveFrom:month,standardDailyHours:8,weights:defaultWeights()};
  $("settingsEffectiveFrom").value=monthlySettings.effectiveFrom||month;
  $("standardDailyHours").value=monthlySettings.standardDailyHours||8;
