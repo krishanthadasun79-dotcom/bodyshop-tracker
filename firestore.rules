@@ -173,9 +173,21 @@ service cloud.firestore {
 
     match /employeeUnauthorizedLeave/{absenceId} {
       allow read: if isOwner();
-      allow create, update: if isOwner()
-        && isEmployeeMonthEditable(request.resource.data.performanceMonth)
-        && hasEmployeeAudit("employeeUnauthorizedLeave", absenceId);
+      allow create: if isOwner()
+        && hasEmployeeAudit("employeeUnauthorizedLeave", absenceId)
+        && (
+          isEmployeeMonthEditable(request.resource.data.performanceMonth)
+          || (request.resource.data.approvedForScoring == false
+            && request.resource.data.pendingScoreCorrection == true)
+        );
+      allow update: if isOwner()
+        && hasEmployeeAudit("employeeUnauthorizedLeave", absenceId)
+        && (
+          isEmployeeMonthEditable(request.resource.data.performanceMonth)
+          || (resource.data.pendingScoreCorrection == true
+            && request.resource.data.approvedForScoring == true
+            && request.resource.data.pendingScoreCorrection == false)
+        );
       allow delete: if false;
     }
 
