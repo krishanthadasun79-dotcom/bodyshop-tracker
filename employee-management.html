@@ -903,7 +903,7 @@ async function rejectScoreCorrection(){
  }else if(correction.sourceType==="delay"){
   const ref=jobRecordsRef.doc(correction.delayJobRecordId||sourceId),snap=await ref.get();if(!snap.exists)throw new Error("Delivered job snapshot not found.");
   const update={delayAssessment:{...(snap.data().delayAssessment||{}),pendingScoreCorrection:false,correctionStatus:"Rejected",correctionRejectedAt:now,correctionRejectedBy:user.uid},
-   updatedAt:now,updatedBy:user.uid,lastAuditId:correctionAudit.id};
+   updatedAt:now,updatedBy:user.uid,lastAuditId:sourceAudit.id};
   batch.update(ref,update);
   batch.set(sourceAudit,{targetCollection:"employeeJobRecords",targetId:ref.id,action:"delay-score-correction-rejected",
    actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:snap.data(),after:update});
