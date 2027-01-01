@@ -388,7 +388,7 @@ async function saveQualityDecision(decision){
     }));
     const pendingCorrection=approvedMonth&&attributions.length>0;
     update={
-     status:"Verified",performanceMonth:month,attributions:attributions,
+     status:"Verified",jobRecordId:issue.sourceVehicleId,performanceMonth:month,attributions:attributions,
      responsibilityClassification:classification,responsibilityWeight:weight,
      verifiedAt:firebase.firestore.FieldValue.serverTimestamp(),verifiedBy:user.uid,
      managementRemarks:remarks,pendingScoreCorrection:pendingCorrection,
