@@ -189,7 +189,7 @@ async function saveQualityDecision(decision){
  const classification=$("qualityResponsibility").value;
  const selected=decision==="verify"&&classification!=="external-only"?selectedQualityEmployees():[];
  if(decision==="verify"&&classification!=="external-only"&&!selected.length){status("qualityReviewStatus","Select at least one responsible employee, or classify the issue as external-only.","error");return}
- const weight=classification==="employee-related"?1:classification==="mixed"?.5:0;
+ const weight=classification==="employee-related"?1:classification==="mixed"?0.5:0;
  const issueRef=qualityRef.doc(issue.id),cycleRef=cyclesRef.doc(month);
  const issueAudit=auditRef.doc(),correctionRef=correctionsRef.doc(),correctionAudit=auditRef.doc();
  const saveButtons=[$("verifyQualityBtn"),$("rejectQualityBtn")];saveButtons.forEach(b=>b.disabled=true);
@@ -204,7 +204,6 @@ async function saveQualityDecision(decision){
    const cycleStatus=cycleSnap.exists?cycleSnap.data().status:"Pending Inputs";
    const approvedMonth=cycleStatus==="Approved"||cycleStatus==="Published";
    let update;
-   let correctionCreated=false;
    if(decision==="verify"){
     const attributions=selected.map(item=>({
      jobId:issue.sourceVehicleId,employeeId:item.profile.employeeId,employeeName:item.profile.name,
@@ -227,7 +226,6 @@ async function saveQualityDecision(decision){
      tx.set(correctionAudit,{targetCollection:"employeeScoreCorrections",targetId:correctionRef.id,
       action:"score-correction-requested",actorUid:user.uid,actorName:user.email||"Management",
       timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:correctionData});
-     correctionCreated=true;
     }
    }else{
     update={status:"Rejected",performanceMonth:month,attributions:[],responsibilityClassification:null,
@@ -296,6 +294,15 @@ $("rosterList").addEventListener("click",e=>{
  if(matches.length>1){status("pageStatus","More than one profile is linked to this Tracker identity. Resolve the duplicate links before editing.","error");return}
  showEditor(entry,matches[0]||null);
 });
+ $("qualityManagementList").addEventListener("click",e=>{
+  const btn=e.target.closest("button[data-review-quality]");if(!btn)return;
+  const issue=qualityIssues.find(x=>x.id===btn.dataset.reviewQuality);openQualityReview(issue);
+ });
+ $("qualityResponsibility").addEventListener("change",toggleQualityEmployeePicker);
+ $("verifyQualityBtn").addEventListener("click",()=>saveQualityDecision("verify"));
+ $("rejectQualityBtn").addEventListener("click",()=>saveQualityDecision("reject"));
+ $("qualityReviewClose").addEventListener("click",()=>$("qualityReviewEditor").classList.add("hidden"));
+ $("cancelQualityReviewBtn").addEventListener("click",()=>$("qualityReviewEditor").classList.add("hidden"));
 $("profileForm").addEventListener("submit",saveProfile);
 $("refreshBtn").addEventListener("click",()=>loadData().catch(err=>status("pageStatus",err.message,"error")));
 $("closeEditorBtn").addEventListener("click",()=>$("editorPanel").classList.add("hidden"));
