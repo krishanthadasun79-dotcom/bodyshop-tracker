@@ -1081,7 +1081,15 @@ $("rosterList").addEventListener("click",e=>{
  if(matches.length>1){status("pageStatus","More than one profile is linked to this Tracker identity. Resolve the duplicate links before editing.","error");return}
  showEditor(entry,matches[0]||null);
 });
- $("qualityManagementList").addEventListener("click",e=>{
+  $("scoreCorrectionList").addEventListener("click",e=>{
+  const btn=e.target.closest("button[data-review-correction]");if(!btn)return;
+  openCorrectionReview(btn.dataset.reviewCorrection).catch(err=>status("approvalStatus",err.message,"error"));
+ });
+ $("approveCorrectionStepBtn").addEventListener("click",()=>approveCorrectionStep().catch(err=>status("correctionReviewStatus",err.message,"error")));
+ $("rejectCorrectionBtn").addEventListener("click",()=>rejectScoreCorrection().catch(err=>status("correctionReviewStatus",err.message,"error")));
+ $("correctionReviewClose").addEventListener("click",()=>$("correctionReviewEditor").classList.add("hidden"));
+ $("cancelCorrectionReviewBtn").addEventListener("click",()=>$("correctionReviewEditor").classList.add("hidden"));
+$("qualityManagementList").addEventListener("click",e=>{
   const btn=e.target.closest("button[data-review-quality]");if(!btn)return;
   const issue=qualityIssues.find(x=>x.id===btn.dataset.reviewQuality);openQualityReview(issue);
  });
