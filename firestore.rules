@@ -23,6 +23,7 @@ service cloud.firestore {
 
     function hasEmployeeAudit(targetCollection, targetId) {
       return request.resource.data.lastAuditId is string
+        && !exists(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId))
         && existsAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId))
         && getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.targetCollection == targetCollection
         && getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.targetId == targetId
@@ -76,6 +77,10 @@ service cloud.firestore {
         && request.resource.data.targetId is string
         && request.resource.data.action is string
         || isFrontDesk()
+        && request.resource.data.keys().hasOnly([
+          "targetCollection", "targetId", "action", "actorUid", "actorName",
+          "timestamp", "before", "after"
+        ])
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.targetCollection == "employeeQualityIssues"
         && request.resource.data.targetId is string
