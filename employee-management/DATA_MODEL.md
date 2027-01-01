@@ -66,7 +66,7 @@ Each defect is a separate document and links to one original job record (initial
 - Reporter: `reportedBy`, `reporterName`, `source` (Customer / Workshop inspection / Other).
 - Defect: `description`, `issueCategory`, `severity`, `reworkRequired`.
 - Responsibility: `attributions[]` containing `employeeId`, `jobCategory`, `classification`, `weight`, `managementRemarks`.
-- `originalDeliveryDate`: immutable delivery-date reference copied from the Tracker's Delivered stage history.
+- `originalDeliveryDate`: delivery-date reference copied from the Tracker's Delivered stage history. Front Office may correct it while the issue is Pending verification; management confirms and freezes the reference during verification.
 - `performanceMonth`: set by management from the original delivery date, never from the complaint date. Front Office cannot set or edit this field.
 - Workflow: `status` (Pending verification / Verified / Rejected / Rectification in progress / Closed).
 - `createdAt`, `createdBy`, `updatedAt`, `updatedBy`.
