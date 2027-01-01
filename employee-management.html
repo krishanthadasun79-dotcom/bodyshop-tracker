@@ -910,14 +910,14 @@ async function rejectScoreCorrection(){
  }else if(correction.sourceType==="attendance"){
   const ref=unauthorizedRef.doc(sourceId),snap=await ref.get();if(!snap.exists)throw new Error("Unauthorized absence record not found.");
   const update={pendingScoreCorrection:false,correctionStatus:"Rejected",correctionRejectedAt:now,correctionRejectedBy:user.uid,
-   lastAuditId:correctionAudit.id,updatedAt:now,updatedBy:user.uid};
+   lastAuditId:sourceAudit.id,updatedAt:now,updatedBy:user.uid};
   batch.update(ref,update);
   batch.set(sourceAudit,{targetCollection:"employeeUnauthorizedLeave",targetId:sourceId,action:"absence-score-correction-rejected",
    actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:snap.data(),after:update});
  }
  const correctionUpdate={status:"Rejected",reviewRemarks:remarks,reviewedAt:now,reviewedBy:user.uid,lastAuditId:correctionAudit.id};
  batch.update(correctionRef,correctionUpdate);
- batch.set(auditRef.doc(),{targetCollection:"employeeScoreCorrections",targetId:correction.id,action:"score-correction-rejected",
+ batch.set(correctionAudit,{targetCollection:"employeeScoreCorrections",targetId:correction.id,action:"score-correction-rejected",
   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:correction,after:correctionUpdate});
  try{await batch.commit();$("correctionReviewEditor").classList.add("hidden");selectedCorrection=null;await loadData();await loadMonthData();
   status("approvalStatus","Score correction rejected. The original approved score remains unchanged.","success")}
