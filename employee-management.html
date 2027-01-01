@@ -160,6 +160,222 @@ async function loadData(){
  status("pageStatus",roster.length+" current Tracker employees · "+profiles.length+" saved employee profiles. No Tracker roster or availability data has been changed.","success");
  renderQualityManagementStatus();
 }
+let settingsDirty=false;
+function defaultWeights(){return Object.assign({},EmployeeManagementEngine.DEFAULT_WEIGHTS)}
+function monthParts(month){return {year:Number(month.slice(0,4)),month:Number(month.slice(5,7))}}
+function localDateString(year,month,day){return String(year).padStart(4,"0")+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0")}
+function profileTrackerKeys(profile){
+ const keys=[...(profile.identityKeys||[])];
+ if(String(profile.name||"").toLowerCase()==="thiraj")keys.push("detailer|Thiraj");
+ if(String(profile.name||"").toLowerCase()==="vinodhan")keys.push("detailer|Vinodha");
+ return [...new Set(keys)];
+}
+function datesForProfile(profile,map,month){
+ const keys=profileTrackerKeys(profile),dates=[];
+ keys.forEach(key=>{const values=Array.isArray(map?.[key])?map[key]:[];values.forEach(date=>{if(typeof date==="string"&&date.startsWith(month+"-"))dates.push(date)})});
+ return [...new Set(dates)].sort();
+}
+function unauthorizedDatesForProfile(profile,month){
+ return [...new Set(monthlyUnauthorized.filter(x=>x.employeeId===profile.employeeId&&x.status!=="Voided"&&x.approvedForScoring!==false&&String(x.date||"").startsWith(month+"-")).map(x=>x.date))].sort();
+}
+function getAttendanceSnapshot(profile,lateArrivals){
+ const month=$("performanceMonth").value,parts=monthParts(month);
+ const offDates=datesForProfile(profile,trackerData?.workerOffDays||{},month);
+ const approvedLeaveDates=datesForProfile(profile,trackerData?.workerLeaveDays||{},month);
+ const unauthorizedAbsenceDates=unauthorizedDatesForProfile(profile,month);
+ const attendance=EmployeeManagementEngine.calculateAttendance({
+  year:parts.year,month:parts.month,offDates:offDates,approvedLeaveDates:approvedLeaveDates,
+  unauthorizedAbsenceDates:unauthorizedAbsenceDates,lateArrivals:lateArrivals,
+  standardDailyHours:Number($("standardDailyHours").value)
+ });
+ return {attendance,offDates,approvedLeaveDates,unauthorizedAbsenceDates};
+}
+function getSettingsFromUI(){
+ return {
+  standardDailyHours:Number($("standardDailyHours").value),
+  effectiveFrom:$("settingsEffectiveFrom").value,
+  weights:{
+   hoursSold:Number($("weightHoursSold").value),efficiency:Number($("weightEfficiency").value),
+   utilisation:Number($("weightUtilisation").value),productivity:Number($("weightProductivity").value),
+   attendance:Number($("weightAttendance").value),onTime:Number($("weightOnTime").value),quality:Number($("weightQuality").value)
+  }
+ };
+}
+function updateWeightsTotal(){
+ const settings=getSettingsFromUI(),total=Object.values(settings.weights).reduce((sum,value)=>sum+(Number.isFinite(value)?value:0),0);
+ const valid=Number.isFinite(settings.standardDailyHours)&&settings.standardDailyHours>0&&Math.abs(total-100)<0.0001;
+ $("weightsTotal").textContent="Total weight: "+total+" / 100"+(valid?" · Valid":" · Must total exactly 100; standard daily hours must be greater than zero");
+ $("weightsTotal").classList.toggle("error",!valid);$("weightsTotal").classList.toggle("success",valid);
+ $("saveSettingsBtn").disabled=!valid||!settings.effectiveFrom;
+}
+async function loadMonthData(){
+ const month=$("performanceMonth").value;if(!/^\d{4}-\d{2}$/.test(month))return;
+ status("monthlyStatus","Loading attendance, job, delay, quality and scoring records for "+month+"…");
+ const result=await Promise.all([
+  attendanceRef.where("performanceMonth","==",month).get(),
+  performanceRef.where("performanceMonth","==",month).get(),
+  unauthorizedRef.where("performanceMonth","==",month).get(),
+  cyclesRef.doc(month).get(),settingsRef.get()
+ ]);
+ monthlyAttendance=result[0].docs.map(d=>({id:d.id,...d.data()}));
+ monthlyPerformance=result[1].docs.map(d=>({id:d.id,...d.data()}));
+ monthlyUnauthorized=result[2].docs.map(d=>({id:d.id,...d.data()}));
+ monthlyCycle=result[3].exists?result[3].data():null;
+ const settings=result[4].docs.map(d=>({id:d.id,...d.data()})).filter(s=>String(s.effectiveFrom||"")<=month).sort((a,b)=>String(b.effectiveFrom).localeCompare(String(a.effectiveFrom)));
+ monthlySettings=settings[0]||{effectiveFrom:month,standardDailyHours:8,weights:defaultWeights()};
+ $("settingsEffectiveFrom").value=monthlySettings.effectiveFrom||month;
+ $("standardDailyHours").value=monthlySettings.standardDailyHours||8;
+ const w=Object.assign(defaultWeights(),monthlySettings.weights||{});
+ $("weightHoursSold").value=w.hoursSold;$("weightEfficiency").value=w.efficiency;$("weightUtilisation").value=w.utilisation;
+ $("weightProductivity").value=w.productivity;$("weightAttendance").value=w.attendance;$("weightOnTime").value=w.onTime;$("weightQuality").value=w.quality;
+ settingsDirty=false;updateWeightsTotal();renderMonthlyTable();
+ const approved=monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status)||monthlyPerformance.some(x=>x.approvedSnapshot===true);
+ if(approved)status("monthlyStatus","This month is "+(monthlyCycle?.status||"Approved")+" and locked. Historical approved records cannot be overwritten.","success");
+}
+function renderMonthlyTable(){
+ const body=$("monthlyTableBody"),month=$("performanceMonth").value;
+ if(!profiles.length){body.innerHTML='<tr><td colspan="9">Create employee profiles before entering monthly performance.</td></tr>';return}
+ const approved=monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status)||monthlyPerformance.some(x=>x.approvedSnapshot===true);
+ body.innerHTML=profiles.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(profile=>{
+  const attendanceRecord=monthlyAttendance.find(x=>x.employeeId===profile.employeeId)||{};
+  const off=datesForProfile(profile,trackerData?.workerOffDays||{},month),leave=datesForProfile(profile,trackerData?.workerLeaveDays||{},month);
+  const parts=monthParts(month),scheduled=Math.max(0,new Date(parts.year,parts.month,0).getDate()-new Set([...off,...leave]).size);
+  const late=Number(attendanceRecord.lateArrivals||0),options=Array.from({length:scheduled+1},(_,n)=>'<option value="'+n+'" '+(n===late?"selected":"")+'>'+n+'</option>').join("");
+  const attendance=getAttendanceSnapshot(profile,late).attendance;
+  const perf=monthlyPerformance.find(x=>x.employeeId===profile.employeeId)||{};
+  return '<tr data-month-employee="'+esc(profile.employeeId)+'"><td><b>'+esc(profile.name)+'</b><small>'+esc(profile.employeeNumber||"No employee number")+'</small></td>'+
+   '<td><input type="number" min="0" step="0.25" data-hours-sold value="'+(attendanceRecord.hoursSold??"")+'" '+(approved?"disabled":"")+'></td>'+
+   '<td><input type="number" min="0" step="0.25" data-actual-hours value="'+(attendanceRecord.actualHoursWorked??"")+'" '+(approved?"disabled":"")+'></td>'+
+   '<td><input type="number" min="0" step="0.25" data-available-hours value="'+(attendanceRecord.availableHours??"")+'" '+(approved?"disabled":"")+'></td>'+
+   '<td><select data-late-arrivals '+(approved?"disabled":"")+'>'+options+'</select></td>'+
+   '<td><span data-attended-days>'+attendance.attendedDays+'</span><small>'+attendance.scheduledWorkingDays+' scheduled</small></td>'+
+   '<td><span data-hours-attended>'+attendance.hoursAttended+'</span></td>'+
+   '<td><b data-month-score>'+(perf.automaticTotalScore??"—")+'</b><small data-month-points></small></td>'+
+   '<td><span data-month-state>'+(perf.completionState||"Pending inputs")+'</span></td></tr>';
+ }).join("");
+ $("saveMonthlyInputsBtn").disabled=approved;
+ calculateMonthlyResults();
+}
+function calculateMonthlyResults(){
+ const month=$("performanceMonth").value;if(!/^\d{4}-\d{2}$/.test(month))return [];
+ let weights;
+ try{weights=EmployeeManagementEngine.validateWeights(getSettingsFromUI().weights)}catch(err){status("monthlyStatus",err.message,"error");return []}
+ const rows=[...document.querySelectorAll("[data-month-employee]")],results=[];
+ rows.forEach(row=>{
+  const employeeId=row.dataset.monthEmployee,profile=profiles.find(p=>p.employeeId===employeeId);
+  if(!profile)return;
+  const number=selector=>{const value=row.querySelector(selector).value;return value===""?null:Number(value)};
+  const hoursSold=number("[data-hours-sold]"),actualHoursWorked=number("[data-actual-hours]"),availableHours=number("[data-available-hours]");
+  const lateArrivals=Number(row.querySelector("[data-late-arrivals]").value||0);
+  const snapshot=getAttendanceSnapshot(profile,lateArrivals),employeeJobs=jobRecords.filter(j=>j.performanceMonth===month&&j.eligibleForScoring===true&&(j.employeeIds||[]).includes(employeeId));
+  const eligibleJobs=employeeJobs.map(j=>j.sourceVehicleId||j.id);
+  const delayForEmployee=delayAttributions.filter(a=>a.employeeId===employeeId&&a.performanceMonth===month);
+  const qualityForEmployee=qualityIssues.filter(q=>q.status==="Verified"&&q.performanceMonth===month).flatMap(q=>(q.attributions||[]).filter(a=>a.employeeId===employeeId).map(a=>({...a,jobId:a.jobId||q.sourceVehicleId,verified:a.verified===true})));
+  const pendingJobs=employeeJobs.filter(j=>j.delayReviewStatus==="Pending review"||j.delayReviewStatus==="Missing expected delivery date");
+  const unmappedJobs=employeeJobs.filter(j=>(j.unmappedWorkerKeys||[]).length>0);
+  const pendingQuality=qualityIssues.filter(q=>String(q.originalDeliveryDate||"").slice(0,7)===month&&q.status==="Pending verification").filter(q=>{
+   const job=jobRecords.find(j=>(j.sourceVehicleId||j.id)===q.sourceVehicleId);
+   return !job||(job.employeeIds||[]).includes(employeeId);
+  });
+  const score=EmployeeManagementEngine.calculateMonthlyScore({
+   hoursSold:hoursSold,actualHoursWorked:actualHoursWorked,availableHours:availableHours,attendance:snapshot.attendance,
+   eligibleJobs:eligibleJobs,delayAttributions:delayForEmployee,qualityAttributions:qualityForEmployee,weights:weights
+  });
+  const extra=[];
+  if(pendingJobs.length)extra.push("pendingDeliveryReview");
+  if(unmappedJobs.length)extra.push("unmappedJobEmployees");
+  if(pendingQuality.length)extra.push("pendingQualityVerification");
+  const missing=[...new Set([...score.missing,...extra])],complete=score.complete&&extra.length===0;
+  const totalScore=complete?score.totalScore:null;
+  row.querySelector("[data-attended-days]").textContent=snapshot.attendance.attendedDays;
+  row.querySelector("[data-hours-attended]").textContent=snapshot.attendance.hoursAttended;
+  row.querySelector("[data-month-score]").textContent=totalScore===null?"—":totalScore.toFixed(2);
+  row.querySelector("[data-month-points]").textContent=complete?Object.entries(score.points).map(([k,v])=>k+": "+v).join(" · "):missing.join(", ");
+  row.querySelector("[data-month-state]").textContent=complete?"Ready": "Pending inputs";
+  results.push({profile,inputs:{hoursSold,actualHoursWorked,availableHours,lateArrivals},attendance:snapshot.attendance,
+   attendanceSnapshot:{offDates:snapshot.offDates,approvedLeaveDates:snapshot.approvedLeaveDates,unauthorizedAbsenceDates:snapshot.unauthorizedAbsenceDates},
+   eligibleJobs,delayAttributions:delayForEmployee,qualityAttributions:qualityForEmployee,score:score,
+   complete:complete,totalScore:totalScore,missing:missing});
+ });
+ monthlyCalculations=results;
+ const complete=results.length===profiles.length&&results.length>0&&results.every(x=>x.complete);
+ const monthJobs=jobRecords.filter(j=>j.performanceMonth===month&&j.eligibleForScoring===true);
+ const unresolved=monthJobs.filter(j=>j.delayReviewStatus==="Pending review"||j.delayReviewStatus==="Missing expected delivery date").length;
+ const unmapped=monthJobs.filter(j=>(j.unmappedWorkerKeys||[]).length>0).length;
+ const pendingQuality=qualityIssues.filter(q=>String(q.originalDeliveryDate||"").slice(0,7)===month&&q.status==="Pending verification").length;
+ const cycleReady=complete&&unresolved===0&&unmapped===0&&pendingQuality===0;
+ const ranked=results.filter(x=>x.complete).sort((a,b)=>b.totalScore-a.totalScore);
+ $("monthlyRanking").innerHTML=ranked.slice(0,3).map((x,i)=>'<article class="person"><div class="person-info"><strong>#'+(i+1)+' '+esc(x.profile.name)+'</strong><small>'+x.totalScore.toFixed(2)+' / 100</small></div></article>').join("")||'<p class="hint">Rankings will appear when complete scores are available.</p>';
+ if(monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status))return results;
+ status("monthlyStatus",(cycleReady?"Ready for Review":"Pending Inputs")+" · "+results.filter(x=>!x.complete).length+" employee score(s) incomplete · "+unresolved+" delivery review(s) pending · "+pendingQuality+" quality issue(s) awaiting verification · "+unmapped+" job(s) with unmapped employees.",cycleReady?"success":"");
+ return results;
+}
+async function saveMonthlyInputs(){
+ const month=$("performanceMonth").value;if(!/^\d{4}-\d{2}$/.test(month))return;
+ if(monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status)||monthlyPerformance.some(x=>x.approvedSnapshot===true)){status("monthlyStatus","Approved or Published months are locked. Use the correction workflow instead.","error");return}
+ if(settingsDirty){status("monthlyStatus","Save the new scoring settings version before saving this month's inputs.","error");return}
+ const results=calculateMonthlyResults();if(results.length!==profiles.length||!results.length){status("monthlyStatus","No complete employee roster is available.","error");return}
+ const weights=EmployeeManagementEngine.validateWeights(monthlySettings?.weights||defaultWeights());
+ const settingsSnapshot={settingsId:monthlySettings.id||null,effectiveFrom:monthlySettings.effectiveFrom||month,weights:weights,standardDailyHours:monthlySettings.standardDailyHours||8};
+ const batch=db.batch(),cycleRef=cyclesRef.doc(month),cycleAudit=auditRef.doc();
+ const existingCycle=monthlyCycle||null;
+ results.forEach(item=>{
+  const id=item.profile.employeeId+"_"+month,attendanceDoc=attendanceRef.doc(id),performanceDoc=performanceRef.doc(id);
+  const oldAttendance=monthlyAttendance.find(x=>x.employeeId===item.profile.employeeId)||null;
+  const oldPerformance=monthlyPerformance.find(x=>x.employeeId===item.profile.employeeId)||null;
+  if(oldPerformance?.approvedSnapshot===true)throw new Error("An approved employee performance record cannot be overwritten.");
+  const attendanceAudit=auditRef.doc(),performanceAudit=auditRef.doc();
+  const now=firebase.firestore.FieldValue.serverTimestamp();
+  const attendanceRecord={employeeId:item.profile.employeeId,performanceMonth:month,offDates:item.attendanceSnapshot.offDates,
+   approvedLeaveDates:item.attendanceSnapshot.approvedLeaveDates,unauthorizedAbsenceDates:item.attendanceSnapshot.unauthorizedAbsenceDates,
+   lateArrivals:item.inputs.lateArrivals,scheduledWorkingDays:item.attendance.scheduledWorkingDays,attendedDays:item.attendance.attendedDays,
+   standardDailyHours:item.attendance.standardDailyHours,hoursAttended:item.attendance.hoursAttended,
+   hoursSold:item.inputs.hoursSold,actualHoursWorked:item.inputs.actualHoursWorked,availableHours:item.inputs.availableHours,
+   createdAt:oldAttendance?.createdAt||now,createdBy:oldAttendance?.createdBy||user.uid,updatedAt:now,updatedBy:user.uid,lastAuditId:attendanceAudit.id};
+  const performanceRecord={employeeId:item.profile.employeeId,performanceMonth:month,eligibleJobs:item.eligibleJobs,
+   delayAttributions:item.delayAttributions,qualityAttributions:item.qualityAttributions,attendanceSnapshot:attendanceRecord,
+   automaticMetrics:item.score.metrics,automaticPoints:item.score.points,automaticTotalScore:item.totalScore,
+   finalPoints:item.score.points,finalTotalScore:item.totalScore,managementAdjustments:oldPerformance?.managementAdjustments||[],
+   completionState:item.complete?"Complete":"Pending Inputs",missing:item.missing,weightsSnapshot:weights,
+   standardDailyHoursSnapshot:item.attendance.standardDailyHours,settingsSnapshot:settingsSnapshot,
+   approvedSnapshot:false,revisionNumber:oldPerformance?.revisionNumber||1,
+   createdAt:oldPerformance?.createdAt||now,createdBy:oldPerformance?.createdBy||user.uid,updatedAt:now,updatedBy:user.uid,lastAuditId:performanceAudit.id};
+  batch.set(attendanceDoc,attendanceRecord);
+  batch.set(attendanceAudit,{targetCollection:"employeeAttendanceRecords",targetId:id,action:oldAttendance?"attendance-inputs-updated":"attendance-inputs-created",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:oldAttendance,after:attendanceRecord});
+  batch.set(performanceDoc,performanceRecord);
+  batch.set(performanceAudit,{targetCollection:"employeeMonthlyPerformance",targetId:id,action:oldPerformance?"monthly-performance-recalculated":"monthly-performance-calculated",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:oldPerformance,after:performanceRecord});
+ });
+ const allComplete=results.every(x=>x.complete);
+ const parts=monthParts(month),nextMonth=parts.month===12?1:parts.month+1,nextYear=parts.month===12?parts.year+1:parts.year;
+ const cycleRecord={performanceMonth:month,status:allComplete?"Ready for Review":"Pending Inputs",
+  inputWindowStart:localDateString(nextYear,nextMonth,1),inputWindowEnd:localDateString(nextYear,nextMonth,7),
+  weightsSnapshot:weights,standardDailyHoursSnapshot:settingsSnapshot.standardDailyHours,
+  settingsId:settingsSnapshot.settingsId,thresholdsVersion:"default-v1",calculatedAt:firebase.firestore.FieldValue.serverTimestamp(),
+  revisionNumber:existingCycle?.revisionNumber||1,createdAt:existingCycle?.createdAt||firebase.firestore.FieldValue.serverTimestamp(),
+  createdBy:existingCycle?.createdBy||user.uid,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid,lastAuditId:cycleAudit.id};
+ batch.set(cycleRef,cycleRecord);
+ batch.set(cycleAudit,{targetCollection:"employeeMonthlyCycles",targetId:month,action:existingCycle?"monthly-cycle-recalculated":"monthly-cycle-created",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:existingCycle,after:cycleRecord});
+ $("saveMonthlyInputsBtn").disabled=true;status("monthlyStatus","Saving monthly inputs, calculated scores and audit history…");
+ try{await batch.commit();await loadMonthData();status("monthlyStatus",cycleRecord.status+" · Monthly inputs and score calculations saved. Nothing has been published.","success")}
+ catch(err){status("monthlyStatus",err.message||"Could not save monthly performance inputs.","error")}
+ finally{$("saveMonthlyInputsBtn").disabled=false}
+}
+async function saveScoringSettings(){
+ const settings=getSettingsFromUI();
+ try{EmployeeManagementEngine.validateWeights(settings.weights)}catch(err){status("monthlyStatus",err.message,"error");return}
+ if(!Number.isFinite(settings.standardDailyHours)||settings.standardDailyHours<=0||!/^\d{4}-\d{2}$/.test(settings.effectiveFrom)){status("monthlyStatus","Enter valid standard daily hours and an effective month.","error");return}
+ if(monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status)){status("monthlyStatus","This month is locked. Choose a future or editable month for new settings.","error");return}
+ const doc=settingsRef.doc(),audit=auditRef.doc(),record={effectiveFrom:settings.effectiveFrom,standardDailyHours:settings.standardDailyHours,
+  weights:settings.weights,thresholdsVersion:"default-v1",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,lastAuditId:audit.id};
+ const batch=db.batch();batch.set(doc,record);
+ batch.set(audit,{targetCollection:"employeeScoringSettings",targetId:doc.id,action:"scoring-settings-created",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:record});
+ try{await batch.commit();settingsDirty=false;await loadMonthData();status("monthlyStatus","New scoring settings version saved. Earlier approved month snapshots remain unchanged.","success")}
+ catch(err){status("monthlyStatus",err.message||"Unable to save scoring settings.","error")}
+}
 function getDeliveredStageDate(vehicle){
  const history=Array.isArray(vehicle.stageHistory)?vehicle.stageHistory.filter(x=>x&&x.stage==="Delivered"):[];
  const latest=history.length?history[history.length-1]:null;
