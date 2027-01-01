@@ -441,6 +441,88 @@ async function saveMonthlyInputs(){
  catch(err){status("monthlyStatus",err.message||"Could not save monthly performance inputs.","error")}
  finally{$("saveMonthlyInputsBtn").disabled=false}
 }
+async function approveMonthlyResults(){
+ const month=$("performanceMonth").value;
+ if(!monthlyCycle||monthlyCycle.status!=="Ready for Review"){status("approvalStatus","The month must be Ready for Review before approval.","error");return}
+ if(monthlyInputsDirty||settingsDirty){status("approvalStatus","Save all input and settings changes before approval.","error");return}
+ const records=monthlyPerformance.filter(x=>x.completionState==="Complete"&&Number.isFinite(x.finalTotalScore));
+ if(records.length!==profiles.length||!records.length){status("approvalStatus","Every employee must have a complete monthly score before approval.","error");return}
+ const ranked=records.slice().sort((a,b)=>b.finalTotalScore-a.finalTotalScore);
+ if(ranked.length>1&&ranked[0].finalTotalScore===ranked[1].finalTotalScore){
+  status("approvalStatus","Tie review required: multiple employees share the highest score. No Gold or Silver award will be assigned automatically.","error");return;
+ }
+ if(ranked.length>2&&ranked[1].finalTotalScore===ranked[2].finalTotalScore){
+  status("approvalStatus","Tie review required: multiple employees share the second-place score. No Silver award will be assigned automatically.","error");return;
+ }
+ const gold=ranked[0],silver=ranked.length>1?ranked[1]:null;
+ const awardSnap=await awardsRef.get();
+ const sameMonth=awardSnap.docs.filter(d=>d.data().performanceMonth===month);
+ if(sameMonth.length){status("approvalStatus","Award records already exist for this month. Refresh and review the existing approval before continuing.","error");return}
+ const batch=db.batch(),cycleRef=cyclesRef.doc(month),cycleAudit=auditRef.doc();
+ const now=firebase.firestore.FieldValue.serverTimestamp();
+ const awardWinners=[{record:gold,type:"Gold"},...(silver?[{record:silver,type:"Silver"}]:[])];
+ for(const performance of records){
+  const profile=profiles.find(p=>p.employeeId===performance.employeeId);
+  const award=awardWinners.find(x=>x.record.employeeId===performance.employeeId);
+  const performanceRef=performanceRef.doc(performance.id),audit=auditRef.doc();
+  const update={approvedSnapshot:true,status:"Approved",approvedAt:now,approvedBy:user.uid,
+   awardType:award?award.type:null,finalTotalScore:performance.finalTotalScore,finalPoints:performance.finalPoints,lastAuditId:audit.id};
+  batch.update(performanceRef,update);
+  batch.set(audit,{targetCollection:"employeeMonthlyPerformance",targetId:performance.id,action:"monthly-performance-approved",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:performance,after:update});
+ }
+ for(const winner of awardWinners){
+  const profile=profiles.find(p=>p.employeeId===winner.record.employeeId);
+  const awardId=winner.record.employeeId+"_"+month+"_"+winner.type,awardRef=awardsRef.doc(awardId),audit=auditRef.doc();
+  const awardRecord={employeeId:winner.record.employeeId,employeeName:profile?.name||winner.record.employeeId,
+   jobCategories:profile?.jobCategories||[],performanceMonth:month,awardType:winner.type,
+   score:winner.record.finalTotalScore,starValue:1,createdAt:now,createdBy:user.uid,lastAuditId:audit.id};
+  batch.set(awardRef,awardRecord);
+  batch.set(audit,{targetCollection:"employeeAwards",targetId:awardId,action:"monthly-award-created",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:null,after:awardRecord});
+ }
+ for(const profile of profiles){
+  const goldStars=awardSnap.docs.filter(d=>d.data().employeeId===profile.employeeId&&d.data().awardType==="Gold").length+(gold.employeeId===profile.employeeId?1:0);
+  const silverStars=awardSnap.docs.filter(d=>d.data().employeeId===profile.employeeId&&d.data().awardType==="Silver").length+(silver?.employeeId===profile.employeeId?1:0);
+  const score=records.find(x=>x.employeeId===profile.employeeId);
+  const profileRef=profilesRef.doc(profile.employeeId),audit=auditRef.doc();
+  const update={latestApprovedMonthlyScore:score.finalTotalScore,latestApprovedMonth:month,
+   cumulativeGoldStars:goldStars,cumulativeSilverStars:silverStars,updatedAt:now,updatedBy:user.uid,lastAuditId:audit.id};
+  batch.update(profileRef,update);
+  batch.set(audit,{targetCollection:"employeeProfiles",targetId:profile.employeeId,action:"approved-score-and-award-summary-updated",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:{
+    latestApprovedMonthlyScore:profile.latestApprovedMonthlyScore||null,latestApprovedMonth:profile.latestApprovedMonth||null,
+    cumulativeGoldStars:profile.cumulativeGoldStars||0,cumulativeSilverStars:profile.cumulativeSilverStars||0
+   },after:update});
+ }
+ const ranking=ranked.map((x,index)=>({employeeId:x.employeeId,score:x.finalTotalScore,rank:index+1,awardType:x.employeeId===gold.employeeId?"Gold":silver&&x.employeeId===silver.employeeId?"Silver":null}));
+ const cycleUpdate={status:"Approved",approvedAt:now,approvedBy:user.uid,goldWinner:gold.employeeId,
+  silverWinner:silver?silver.employeeId:null,approvedRanking:ranking,updatedAt:now,updatedBy:user.uid,lastAuditId:cycleAudit.id};
+ batch.update(cycleRef,cycleUpdate);
+ batch.set(cycleAudit,{targetCollection:"employeeMonthlyCycles",targetId:month,action:"monthly-cycle-approved",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:monthlyCycle,after:cycleUpdate});
+ $("approveMonthlyBtn").disabled=true;status("approvalStatus","Approving monthly results and creating Gold/Silver award records…");
+ try{
+  await batch.commit();await loadData();await loadMonthData();
+  status("approvalStatus","Monthly results approved. Gold: "+(profiles.find(p=>p.employeeId===gold.employeeId)?.name||"Winner")+
+   (silver?" · Silver: "+(profiles.find(p=>p.employeeId===silver.employeeId)?.name||"Winner"):" · No Silver award (only one employee).")+
+   " Results have not been published to the wall.","success");
+ }catch(err){status("approvalStatus",err.message||"Monthly approval failed.","error")}
+ finally{updateMonthlyActions()}
+}
+async function publishMonthlyResults(){
+ const month=$("performanceMonth").value;
+ if(!monthlyCycle||monthlyCycle.status!=="Approved"){status("approvalStatus","Only an Approved month can be published.","error");return}
+ const cycleRef=cyclesRef.doc(month),audit=auditRef.doc(),now=firebase.firestore.FieldValue.serverTimestamp();
+ const update={status:"Published",publishedAt:now,publishedBy:user.uid,updatedAt:now,updatedBy:user.uid,lastAuditId:audit.id};
+ const batch=db.batch();batch.update(cycleRef,update);
+ batch.set(audit,{targetCollection:"employeeMonthlyCycles",targetId:month,action:"monthly-cycle-published",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:monthlyCycle,after:update});
+ $("publishMonthlyBtn").disabled=true;
+ try{await batch.commit();await loadMonthData();status("approvalStatus","Monthly results published. The wall display may now show this month's approved awards.","success")}
+ catch(err){status("approvalStatus",err.message||"Unable to publish monthly results.","error")}
+ finally{updateMonthlyActions()}
+}
 async function saveScoringSettings(){
  const settings=getSettingsFromUI();
  try{EmployeeManagementEngine.validateWeights(settings.weights)}catch(err){status("monthlyStatus",err.message,"error");return}
