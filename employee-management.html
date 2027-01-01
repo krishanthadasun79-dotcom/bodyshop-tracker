@@ -32,6 +32,18 @@ button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:
 <section id="appPanel" class="hidden">
 <div class="panel"><div class="toolbar"><div><h2>Employee directory</h2><p class="hint">Profiles are linked to the existing Tracker roster. One person can have multiple job categories.</p></div><button id="refreshBtn" class="secondary" type="button">Refresh</button></div>
 <div id="pageStatus" class="status">Loading the current Tracker roster…</div><div id="rosterList" class="roster"></div></div>
+<div class="panel"><h2>Quality issue verification</h2><p class="hint">Review reports submitted by Front Office. Customer concerns remain unscored until you verify responsibility and employee attribution.</p><div id="qualityManagementStatus" class="status">Loading quality issues…</div><div id="qualityManagementList" class="roster"></div></div>
+<section id="qualityReviewEditor" class="panel hidden">
+<div class="toolbar"><div><h2>Review quality issue</h2><p id="qualityReviewContext" class="hint"></p></div><button id="qualityReviewClose" class="secondary" type="button">Close</button></div>
+<div class="grid">
+<div class="field"><label for="qualityPerformanceMonth">Performance month (original delivery month)</label><input id="qualityPerformanceMonth" type="month" readonly></div>
+<div class="field"><label for="qualityResponsibility">Responsibility classification *</label><select id="qualityResponsibility"><option value="employee-related">Employee-related · 100%</option><option value="mixed">Mixed employee / external · 50%</option><option value="external-only">External-only · 0%</option></select></div>
+<div class="field full"><label>Responsible employee(s)</label><div id="qualityEmployeePicker" class="checks"></div><small id="qualityExternalHint" class="hint">External-only issues do not require employee attribution.</small></div>
+<div class="field full"><label for="qualityManagementRemarks">Management verification remarks *</label><textarea id="qualityManagementRemarks" rows="3" placeholder="Record the verification findings and reason for the responsibility decision"></textarea></div>
+</div>
+<div id="qualityReviewStatus" class="status hidden"></div>
+<div class="actions"><button id="verifyQualityBtn" type="button">Verify and save</button><button id="rejectQualityBtn" class="secondary" type="button">Reject issue</button><button id="cancelQualityReviewBtn" class="secondary" type="button">Cancel</button></div>
+</section>
 <section id="editorPanel" class="panel hidden">
 <div class="toolbar"><div><h2 id="editorTitle">Employee profile</h2><p class="hint">Company employee number is entered by management and must be unique.</p></div><button id="closeEditorBtn" class="secondary" type="button">Close</button></div>
 <form id="profileForm"><div class="grid">
