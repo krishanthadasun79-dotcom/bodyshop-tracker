@@ -34,6 +34,15 @@ button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:
 <div id="pageStatus" class="status">Loading the current Tracker roster…</div><div id="rosterList" class="roster"></div></div>
 <div class="panel"><h2>Quality issue verification</h2><p class="hint">Review reports submitted by Front Office. Customer concerns remain unscored until you verify responsibility and employee attribution.</p><div id="qualityManagementStatus" class="status">Loading quality issues…</div><div id="qualityManagementList" class="roster"></div></div>
 <div class="panel"><h2>Approved-month score corrections</h2><p class="hint">A verified issue from an already Approved or Published month is held here. The original approved score is not changed. Correction approval will be enabled with the monthly performance revision workflow.</p><div id="scoreCorrectionList" class="roster"></div></div>
+<div class="panel"><div class="toolbar"><div><h2>Delivered job register</h2><p class="hint">Create immutable job snapshots from vehicles marked Delivered in the Tracker. Existing snapshots are never overwritten by a sync.</p></div><button id="syncDeliveredJobsBtn" type="button">Sync delivered jobs</button></div><div id="jobSyncStatus" class="status">No sync has been run yet.</div><div id="jobRegisterList" class="roster"></div></div>
+<div class="panel"><h2>Delivery delay review</h2><p class="hint">Review every late delivered job. External-only delays remain in the denominator but receive zero employee responsibility weight.</p><div id="delayReviewList" class="roster"></div></div>
+<section id="delayReviewEditor" class="panel hidden">
+<div class="toolbar"><div><h2>Review delivery delay</h2><p id="delayReviewContext" class="hint"></p></div><button id="delayReviewClose" class="secondary" type="button">Close</button></div>
+<div class="grid"><div class="field"><label for="delayClassification">Delay classification *</label><select id="delayClassification"><option value="employee-related">Employee-related · 100%</option><option value="mixed">Mixed employee / external · 50%</option><option value="external-only">External-only · 0%</option></select></div>
+<div class="field full"><label>Responsible employee(s)</label><div id="delayEmployeePicker" class="checks"></div><small id="delayExternalHint" class="hint">Select each employee responsible. Every selected employee receives the full weight.</small></div>
+<div class="field full"><label for="delayManagementRemarks">Management reason / remarks *</label><textarea id="delayManagementRemarks" rows="3"></textarea></div></div>
+<div id="delayReviewStatus" class="status hidden"></div><div class="actions"><button id="saveDelayReviewBtn" type="button">Save delay assessment</button><button id="cancelDelayReviewBtn" class="secondary" type="button">Cancel</button></div>
+</section>
 <section id="qualityReviewEditor" class="panel hidden">
 <div class="toolbar"><div><h2>Review quality issue</h2><p id="qualityReviewContext" class="hint"></p></div><button id="qualityReviewClose" class="secondary" type="button">Close</button></div>
 <div class="grid">
