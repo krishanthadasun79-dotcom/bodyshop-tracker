@@ -127,7 +127,17 @@ Collection: `employeeAwards/{awardId}`
 - Cumulative star totals are derived from immutable award records; never reset.
 - Tied top scores are held for management review; no automatic tie-break is assumed.
 
-## 8. Audit history
+## 8. Approved-month score corrections
+
+Collection: `employeeScoreCorrections/{correctionId}`
+
+- `performanceMonth`, `qualityIssueId`, `employeeIds[]`, `reason`.
+- `status`: Pending management approval / Approved / Rejected.
+- `createdAt`, `createdBy`, `reviewedAt`, `reviewedBy`, `lastAuditId`.
+- A verified issue reported after its original month has already been Approved or Published creates a pending correction request. Its employee attributions remain `approved: false` and are excluded from scoring until the correction is approved.
+- Approving a correction creates new monthly performance revisions for affected employees and retains the original approved documents unchanged.
+
+## 9. Audit history
 
 Collection: `employeeAuditLogs/{auditId}`
 
@@ -138,7 +148,7 @@ Collection: `employeeAuditLogs/{auditId}`
 
 Every material change to profiles, attendance, delay attributions, quality issues, monthly inputs, approvals, corrections and awards must create an audit entry in the same atomic Firestore batch/transaction as the change.
 
-## 9. Access model to implement after rules review
+## 10. Access model to implement after rules review
 
 - Workshop owner: full management access to employee records, verification, scoring, approval, corrections and publication.
 - Front Office: create and edit the report/description portion of quality issues only. No access to employee scores, employee numbers, profile photos, scoring settings, attribution, verification, awards or approval.
@@ -147,7 +157,7 @@ Every material change to profiles, attendance, delay attributions, quality issue
 - Existing Tracker owner access remains unchanged.
 - No broader wildcard rule is added. Rules must explicitly validate allowed fields and preserve audit-log append-only behavior.
 
-## 10. Deployment prerequisites
+## 11. Deployment prerequisites
 
 Before production:
 1. Export and securely back up current Firestore data.
