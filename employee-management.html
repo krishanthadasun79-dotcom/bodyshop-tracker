@@ -60,6 +60,15 @@ button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:
 <div class="field"><label for="weightQuality">Quality of work weight</label><input id="weightQuality" type="number" min="0" step="0.5" value="20"></div>
 </div><div id="weightsTotal" class="hint">Total weight: 100 / 100</div><button id="saveSettingsBtn" type="button" class="secondary">Save new scoring settings</button>
 </div>
+<div class="panel" style="background:#f8fafc">
+<h3>Unauthorized absence register</h3><p class="hint">Record an unauthorized absence date here. It is automatically included in attendance calculations for the selected month. Approved months require a separate score-correction approval.</p>
+<div class="grid">
+<div class="field"><label for="absenceEmployee">Employee *</label><select id="absenceEmployee"></select></div>
+<div class="field"><label for="absenceDate">Absence date *</label><input id="absenceDate" type="date"></div>
+<div class="field full"><label for="absenceReason">Reason / management note *</label><input id="absenceReason" maxlength="300" placeholder="Record the reason or investigation note"></div>
+</div><button id="addUnauthorizedAbsenceBtn" type="button" class="secondary">Record unauthorized absence</button>
+<div id="unauthorizedAbsenceList" class="hint" style="margin-top:8px"></div>
+</div>
 <div class="toolbar"><h3>Employee monthly inputs and calculated results</h3><button id="saveMonthlyInputsBtn" type="button">Save inputs and calculate</button></div>
 <div class="table-wrap" style="overflow-x:auto"><table id="monthlyTable" style="width:100%;border-collapse:collapse;min-width:1000px"><thead><tr><th>Employee</th><th>Hours sold</th><th>Actual hours worked</th><th>Available hours</th><th>Late arrivals</th><th>Attended days</th><th>Hours attended</th><th>Score / 100</th><th>Status</th></tr></thead><tbody id="monthlyTableBody"><tr><td colspan="9">Load a performance month to begin.</td></tr></tbody></table></div>
 <div id="monthlyRanking" class="roster"></div>
