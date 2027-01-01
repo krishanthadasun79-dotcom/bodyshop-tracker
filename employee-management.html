@@ -879,6 +879,7 @@ async function approveCorrectionStep(){
   if(selectedCorrection&&selectedCorrection.status==="Pending management approval"){
    const approved=new Set(selectedCorrection.approvedEmployeeIds||[]);
    $("correctionProgress").textContent="Approved: "+approved.size+" / "+selectedCorrection.employeeIds.length+" · Remaining: "+selectedCorrection.employeeIds.filter(id=>!approved.has(id)).map(id=>profiles.find(p=>p.employeeId===id)?.name||id).join(", ");
+   $("correctionReviewRemarks").value="";
    status("correctionReviewStatus","Revised score saved for "+(profile.name||employeeId)+". Continue with the next employee. "+sourceDescription,"success");
    $("approveCorrectionStepBtn").disabled=false;
   }else{
