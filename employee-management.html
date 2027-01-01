@@ -149,7 +149,7 @@ async function loadData(){
  status("pageStatus","Reading the current Tracker roster and employee profiles…");
  const results=await Promise.all([trackerRef.get(),profilesRef.get(),photosRef.get(),qualityRef.orderBy("reportedAt","desc").get(),correctionsRef.get(),jobRecordsRef.get(),delayRef.get()]);
  if(!results[0].exists)throw new Error("The Tracker owner data document was not found.");
- roster=EmployeeManagementProfiles.collectRosterEmployees(results[0].data().workers||{});
+ trackerData=results[0].data();roster=EmployeeManagementProfiles.collectRosterEmployees(trackerData.workers||{});
  profiles=results[1].docs.map(d=>({employeeId:d.id,...d.data()}));photos={};
  results[2].docs.forEach(d=>photos[d.id]=d.data());
  qualityIssues=results[3].docs.map(d=>({id:d.id,...d.data()}));
@@ -484,7 +484,13 @@ auth.onAuthStateChanged(async current=>{
  if(!current){user=null;$("loginPanel").classList.remove("hidden");$("appPanel").classList.add("hidden");return}
  if(String(current.email||"").toLowerCase()!==OWNER_EMAIL){await auth.signOut();status("loginStatus","This page is restricted to the Tracker owner account.","error");return}
  user=current;$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");
- try{await loadData()}catch(err){status("pageStatus",err.message,"error")}
+ try{
+  await loadData();
+  const previous=new Date();previous.setDate(1);previous.setMonth(previous.getMonth()-1);
+  const month=previous.getFullYear()+"-"+String(previous.getMonth()+1).padStart(2,"0");
+  $("performanceMonth").value=month;$("settingsEffectiveFrom").value=month;
+  await loadMonthData();
+ }catch(err){status("pageStatus",err.message,"error")}
 });
 $("rosterList").addEventListener("click",e=>{
  const btn=e.target.closest("button[data-person]");if(!btn)return;
