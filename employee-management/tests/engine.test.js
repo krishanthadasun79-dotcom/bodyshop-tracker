@@ -175,3 +175,10 @@ test("Hours Sold threshold boundaries are inclusive at 70 and 120", () => {
   assert.equal(score(119.99), 15);
   assert.equal(score(120), 20);
 });
+
+test("late-arrival count cannot exceed scheduled working days", () => {
+  assert.throws(() => engine.calculateAttendance({
+    year: 2027, month: 1, offDates: [], approvedLeaveDates: [],
+    unauthorizedAbsenceDates: [], lateArrivals: 32
+  }), /cannot exceed scheduled working days/);
+});
