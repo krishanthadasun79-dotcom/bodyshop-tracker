@@ -718,16 +718,20 @@ function renderQualityIssues(){
 }
 function renderCorrections(){
  const target=$("scoreCorrectionList");if(!target)return;
- const pending=corrections.filter(x=>x.status==="Pending management approval");
- if(!pending.length){target.innerHTML='<p class="hint">No approved-month score corrections are waiting.</p>';return}
- target.innerHTML=pending.map(correction=>{
+ const visible=corrections.filter(x=>x.status==="Pending management approval"||(x.status==="Approved"&&x.awardReviewRequired===true));
+ if(!visible.length){target.innerHTML='<p class="hint">No approved-month score corrections are waiting.</p>';return}
+ target.innerHTML=visible.map(correction=>{
   const issue=qualityIssues.find(x=>x.id===correction.qualityIssueId);
   const job=jobRecords.find(x=>x.id===(correction.delayJobRecordId||correction.sourceRecordId));
   const absence=monthlyUnauthorized.find(x=>x.id===correction.sourceRecordId);
   const subject=issue?issue.registration+" · "+issue.jobCardNumber:job?job.registration+" · "+job.jobCardNumber:absence?absence.date+" · "+(profiles.find(p=>p.employeeId===absence.employeeId)?.name||"Employee"):"Employee performance correction";
   const type=correction.sourceType==="delay"?"Delivery delay":correction.sourceType==="attendance"?"Attendance correction":"Quality issue";
   const names=(correction.employeeIds||[]).map(id=>profiles.find(p=>p.employeeId===id)?.name||id).join(", ");
-  return '<article class="person"><div class="person-info"><strong>'+esc(correction.performanceMonth)+' · '+esc(type)+' · '+esc(subject)+'</strong><small>Employees: '+esc(names||"None recorded")+'</small><small>'+esc(correction.reason||"No management remarks")+'</small><small>Status: Pending management approval</small></div></article>';
+  const done=(correction.approvedEmployeeIds||[]).length,total=(correction.employeeIds||[]).length;
+  const pending=correction.status==="Pending management approval";
+  const action=pending?'<button type="button" data-review-correction="'+esc(correction.id)+'">Review correction ('+done+'/'+total+')</button>':"";
+  const state=pending?"Pending management approval · "+done+"/"+total+" employees revised":"Approved · Award review required";
+  return '<article class="person"><div class="person-info"><strong>'+esc(correction.performanceMonth)+' · '+esc(type)+' · '+esc(subject)+'</strong><small>Employees: '+esc(names||"None recorded")+'</small><small>'+esc(correction.reason||"No management remarks")+'</small><small>'+esc(state)+'</small></div>'+action+'</article>';
  }).join("");
 }
 function renderQualityEmployees(selectedIds){
