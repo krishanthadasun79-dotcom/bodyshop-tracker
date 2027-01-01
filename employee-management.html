@@ -123,7 +123,7 @@ async function loadData(){
  results[2].docs.forEach(d=>photos[d.id]=d.data());
  qualityIssues=results[3].docs.map(d=>({id:d.id,...d.data()}));
  corrections=results[4].docs.map(d=>({id:d.id,...d.data()}));
- renderRoster();renderQualityIssues();
+ renderRoster();renderQualityIssues();renderCorrections();
  status("pageStatus",roster.length+" current Tracker employees · "+profiles.length+" saved employee profiles. No Tracker roster or availability data has been changed.","success");
  renderQualityManagementStatus();
 }
@@ -142,6 +142,16 @@ function renderQualityIssues(){
   return '<article class="person"><div class="person-info"><strong>'+esc(issue.registration||"Vehicle")+' · '+esc(issue.jobCardNumber||"No job card")+'</strong><small>'+esc(issue.issueCategory||"Uncategorised")+' · '+esc(issue.source||"")+' · '+esc(issue.originalDeliveryDate||"Delivery date missing")+'</small><small>'+esc(issue.description||"")+'</small><small>Status: '+esc(issue.status||"Pending verification")+esc(correction)+'</small></div>'+action+'</article>';
  }).join("");
  renderQualityManagementStatus();
+}
+function renderCorrections(){
+ const target=$("scoreCorrectionList");if(!target)return;
+ const pending=corrections.filter(x=>x.status==="Pending management approval");
+ if(!pending.length){target.innerHTML='<p class="hint">No approved-month score corrections are waiting.</p>';return}
+ target.innerHTML=pending.map(correction=>{
+  const issue=qualityIssues.find(x=>x.id===correction.qualityIssueId);
+  const names=(correction.employeeIds||[]).map(id=>profiles.find(p=>p.employeeId===id)?.name||id).join(", ");
+  return '<article class="person"><div class="person-info"><strong>'+esc(correction.performanceMonth)+' · '+esc(issue?.registration||"Quality issue")+'</strong><small>Employees: '+esc(names||"None recorded")+'</small><small>'+esc(correction.reason||"No management remarks")+'</small><small>Status: Pending management approval</small></div></article>';
+ }).join("");
 }
 function renderQualityEmployees(selectedIds){
  const selected=new Set(selectedIds||[]);
