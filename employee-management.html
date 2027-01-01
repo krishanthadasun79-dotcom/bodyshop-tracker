@@ -294,8 +294,9 @@ function renderMonthlyTable(){
   const off=datesForProfile(profile,trackerData?.workerOffDays||{},month),leave=datesForProfile(profile,trackerData?.workerLeaveDays||{},month);
   const parts=monthParts(month),scheduled=Math.max(0,new Date(parts.year,parts.month,0).getDate()-new Set([...off,...leave]).size);
   const late=Number(attendanceRecord.lateArrivals||0),options=Array.from({length:scheduled+1},(_,n)=>'<option value="'+n+'" '+(n===late?"selected":"")+'>'+n+'</option>').join("");
-  const attendance=getAttendanceSnapshot(profile,late).attendance;
+  const calculatedAttendance=getAttendanceSnapshot(profile,late).attendance;
   const perf=monthlyPerformance.find(x=>x.employeeId===profile.employeeId)||{};
+  const attendance=approved&&attendanceRecord.attendedDays!=null?{attendedDays:attendanceRecord.attendedDays,hoursAttended:attendanceRecord.hoursAttended,scheduledWorkingDays:attendanceRecord.scheduledWorkingDays}:calculatedAttendance;
   return '<tr data-month-employee="'+esc(profile.employeeId)+'"><td><b>'+esc(profile.name)+'</b><small>'+esc(profile.employeeNumber||"No employee number")+'</small></td>'+
    '<td><input type="number" min="0" step="0.25" data-hours-sold value="'+(attendanceRecord.hoursSold??"")+'" '+(approved?"disabled":"")+'></td>'+
    '<td><input type="number" min="0" step="0.25" data-actual-hours value="'+(attendanceRecord.actualHoursWorked??"")+'" '+(approved?"disabled":"")+'></td>'+
@@ -311,6 +312,15 @@ function renderMonthlyTable(){
 }
 function calculateMonthlyResults(){
  const month=$("performanceMonth").value;if(!/^\d{4}-\d{2}$/.test(month))return [];
+ const locked=monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status)||monthlyPerformance.some(x=>x.approvedSnapshot===true);
+ if(locked){
+  const approvedRows=profiles.map(profile=>({profile,performance:monthlyPerformance.find(x=>x.employeeId===profile.employeeId)||null}))
+   .filter(x=>x.performance&&Number.isFinite(x.performance.finalTotalScore))
+   .sort((a,b)=>b.performance.finalTotalScore-a.performance.finalTotalScore);
+  $("monthlyRanking").innerHTML=approvedRows.slice(0,3).map((x,i)=>'<article class="person"><div class="person-info"><strong>#'+(i+1)+' '+esc(x.profile.name)+'</strong><small>'+x.performance.finalTotalScore.toFixed(2)+' / 100 · Approved snapshot</small></div></article>').join("");
+  status("monthlyStatus",(monthlyCycle?.status||"Approved")+" · Showing the preserved approved score snapshot. No recalculation or editing is permitted.","success");
+  return [];
+ }
  const dailyHours=Number($("standardDailyHours").value);
  if(!Number.isFinite(dailyHours)||dailyHours<=0){status("monthlyStatus","Standard daily hours must be greater than zero.","error");return []}
  let weights;
