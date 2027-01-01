@@ -151,11 +151,14 @@
       jobCategories: Array.from(new Set(Array.isArray(data.jobCategories) ? data.jobCategories : [])),
       experienceBaseYears: data.experienceBaseYears,
       experienceReferenceDate: data.experienceReferenceDate,
-      photoUrl: clean(data.photoUrl) || null,
+      photoDocumentId: clean(data.photoDocumentId) || null,
       wallVisibility: data.wallVisibility === true,
       identityKeys: Array.from(new Set(Array.isArray(data.identityKeys) ? data.identityKeys : [])),
       createdAt: clean(data.createdAt) || nowISO,
-      updatedAt: nowISO
+      createdBy: clean(data.createdBy) || null,
+      updatedAt: nowISO,
+      updatedBy: clean(data.updatedBy) || null,
+      lastAuditId: clean(data.lastAuditId) || null
     };
     return record;
   }
