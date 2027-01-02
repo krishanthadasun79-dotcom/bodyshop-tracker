@@ -1,5 +1,12 @@
 # Employee Management Workers section — safe integration plan
 
+## Implementation progress
+
+- **Stage A — read-only integration:** completed in the Employee Management Workers overview.
+- **Stage B — safe shared write layer:** completed in Tracker main through the revision-safe `OwnerDataRepository` transaction layer and stale-write tests.
+- **Stage C — controlled write enablement:** implemented in PR #25 for owner-only leave/OFF and capacity edits. Await CI, merge, Hosting deployment, and controlled owner-account verification before treating it as production-validated.
+- **Stage D — retirement decision:** not started. Keep the existing Tracker Workers tab available until Stage C verification and backup/restore checks are complete.
+
 ## Decision
 
 Bring the existing Bodyshop Tracker **Workers management capability** into Employee Management as a dedicated **Workers** section. Do not create a parallel leave/OFF data store and do not migrate or delete existing worker availability records.
