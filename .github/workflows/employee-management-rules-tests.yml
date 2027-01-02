@@ -6,6 +6,7 @@ on:
       - employee-management-development
     paths:
       - "firestore.rules"
+      - "firebase.json"
       - "employee-management/rules-tests/**"
       - ".github/workflows/employee-management-rules-tests.yml"
   pull_request:
