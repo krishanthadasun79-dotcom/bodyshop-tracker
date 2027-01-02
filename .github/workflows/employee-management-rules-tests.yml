@@ -62,11 +62,18 @@ jobs:
             lines.push("npm audit did not return a vulnerability summary. Inspect the audit step output.");
           } else {
             lines.push(`Total: **${summary.total}** — ${summary.critical} critical, ${summary.high} high, ${summary.moderate} moderate, ${summary.low} low.`, "");
-            lines.push("| Package | Severity | Dependency | Affected range | Fix available |", "|---|---|---|---|---|");
+            lines.push("| Package | Severity | Dependency | Affected range | Suggested fix target |", "|---|---|---|---|---|");
             for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
-              const fix = item.fixAvailable === true ? "Yes" : item.fixAvailable === false ? "No" : item.fixAvailable ? "Yes (breaking/major)" : "Not reported";
-              const clean = value => String(value ?? "—").replaceAll("|", "/");
-              lines.push(`|${clean(name)}|${clean(item.severity)}|${item.isDirect ? "Direct" : "Transitive"}|${clean(item.range)}|${clean(fix)}|`);
+              const fix = item.fixAvailable;
+              let fixLabel = "Not reported";
+              if (fix === true) fixLabel = "npm audit fix (compatible)";
+              else if (fix === false) fixLabel = "No automated fix";
+              else if (fix && typeof fix === "object") {
+                const target = `${fix.name || name}@${fix.version || "version unspecified"}`;
+                fixLabel = `${target}${fix.isSemVerMajor ? " (major update)" : " (non-major update)"}`;
+              }
+              const clean = value => String(value ?? "—").replaceAll("|", "/").replaceAll("\n", " ");
+              lines.push(`|${clean(name)}|${clean(item.severity)}|${item.isDirect ? "Direct" : "Transitive"}|${clean(item.range)}|${clean(fixLabel)}|`);
             }
           }
           const auditSummary = lines.join("\n");
