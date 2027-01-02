@@ -844,12 +844,25 @@ test("approved-month correction revision requires matching correction progress",
       approvedEmployeeIds: [], revisedPerformanceIds: [],
       status: "Pending management approval", createdBy: "owner-uid"
     });
+    await setDoc(doc(db, "employeeQualityIssues", "quality-issue-revision"), qualityIssue("quality-issue-revision", {
+      status: "Verified", attributions: [{ employeeId, responsibility: "employee", verified: true, approved: false }]
+    }));
+    await setDoc(doc(db, "employeeProfiles", employeeId), {
+      employeeId, employeeNumber: "EMP-REV-1", employeeNumberKey: "emp-rev-1",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      latestApprovedMonthlyScore: 80, latestApprovedMonth: monthId
+    });
+    await setDoc(doc(db, "employeeNumberIndex", "emp-rev-1"), {
+      employeeId, employeeNumber: "EMP-REV-1"
+    });
   });
   const db = testEnv.authenticatedContext("owner-uid", {
     email: "krishanthadasun79@gmail.com", email_verified: true
   }).firestore();
   const correctionAuditId = "audit-revision-progress";
   const performanceAuditId = "audit-revision-performance";
+  const sourceAuditId = "audit-revision-source";
+  const profileAuditId = "audit-revision-profile";
   const correctionUpdate = {
     approvedEmployeeIds: [employeeId], revisedPerformanceIds: [revisionId],
     status: "Approved", awardReviewRequired: true, reviewRemarks: "Approved",
@@ -863,7 +876,29 @@ test("approved-month correction revision requires matching correction progress",
     status: "Approved (Corrected)", approvedBy: "owner-uid",
     awardReviewRequired: true, finalTotalScore: 85, lastAuditId: performanceAuditId
   };
+  const sourceUpdate = {
+    attributions: [{ employeeId, responsibility: "employee", verified: true, approved: true }],
+    pendingScoreCorrection: false, correctionStatus: "Approved",
+    correctionApprovedAt: "2027-01-02T06:00:00.000Z", correctionApprovedBy: "owner-uid",
+    lastAuditId: sourceAuditId
+  };
+  const profileUpdate = {
+    latestApprovedMonthlyScore: 85, latestApprovedMonth: monthId,
+    updatedAt: "2027-01-02T06:00:00.000Z", updatedBy: "owner-uid", lastAuditId: profileAuditId
+  };
   const batch = writeBatch(db);
+  batch.update(doc(db, "employeeQualityIssues", "quality-issue-revision"), sourceUpdate);
+  batch.set(doc(db, "employeeAuditLogs", sourceAuditId), {
+    targetCollection: "employeeQualityIssues", targetId: "quality-issue-revision",
+    action: "quality-score-correction-approved", actorUid: "owner-uid",
+    actorName: "Management", timestamp: "2027-01-02T06:00:00.000Z", before: null, after: sourceUpdate
+  });
+  batch.update(doc(db, "employeeProfiles", employeeId), profileUpdate);
+  batch.set(doc(db, "employeeAuditLogs", profileAuditId), {
+    targetCollection: "employeeProfiles", targetId: employeeId,
+    action: "latest-approved-score-corrected", actorUid: "owner-uid",
+    actorName: "Management", timestamp: "2027-01-02T06:00:00.000Z", before: null, after: profileUpdate
+  });
   batch.update(doc(db, "employeeScoreCorrections", correctionId), correctionUpdate);
   batch.set(doc(db, "employeeAuditLogs", correctionAuditId),
     correctionAudit(correctionId, "score-correction-employee-approved", correctionUpdate));
