@@ -294,8 +294,33 @@ service cloud.firestore {
     match /employeeMonthlyPerformance/{performanceId} {
       allow read: if isOwner();
       allow create: if isOwner()
-        && isEmployeeMonthEditable(request.resource.data.performanceMonth)
-        && hasEmployeeAudit("employeeMonthlyPerformance", performanceId);
+        && hasEmployeeAudit("employeeMonthlyPerformance", performanceId)
+        && (
+          isEmployeeMonthEditable(request.resource.data.performanceMonth)
+          || (
+            request.resource.data.approvedSnapshot == true
+            && request.resource.data.status == "Approved (Corrected)"
+            && request.resource.data.employeeId is string
+            && request.resource.data.performanceMonth is string
+            && request.resource.data.correctionId is string
+            && request.resource.data.correctionSourceType is string
+            && request.resource.data.previousRevisionId is string
+            && request.resource.data.approvedBy == request.auth.uid
+            && request.resource.data.awardReviewRequired == true
+            && existsAfter(/databases/$(database)/documents/employeeScoreCorrections/$(request.resource.data.correctionId))
+            && getAfter(/databases/$(database)/documents/employeeScoreCorrections/$(request.resource.data.correctionId)).data.performanceMonth == request.resource.data.performanceMonth
+            && getAfter(/databases/$(database)/documents/employeeScoreCorrections/$(request.resource.data.correctionId)).data.sourceType == request.resource.data.correctionSourceType
+            && getAfter(/databases/$(database)/documents/employeeScoreCorrections/$(request.resource.data.correctionId)).data.status in ["Pending management approval", "Approved"]
+            && getAfter(/databases/$(database)/documents/employeeScoreCorrections/$(request.resource.data.correctionId)).data.employeeIds.hasAny([request.resource.data.employeeId])
+            && getAfter(/databases/$(database)/documents/employeeScoreCorrections/$(request.resource.data.correctionId)).data.approvedEmployeeIds.hasAny([request.resource.data.employeeId])
+            && getAfter(/databases/$(database)/documents/employeeScoreCorrections/$(request.resource.data.correctionId)).data.revisedPerformanceIds.hasAny([performanceId])
+            && exists(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.previousRevisionId))
+            && get(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.previousRevisionId)).data.approvedSnapshot == true
+            && get(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.previousRevisionId)).data.employeeId == request.resource.data.employeeId
+            && get(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.previousRevisionId)).data.performanceMonth == request.resource.data.performanceMonth
+            && request.resource.data.revisionNumber == get(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.previousRevisionId)).data.revisionNumber + 1
+          )
+        );
       allow update: if isOwner()
         && resource.data.approvedSnapshot != true
         && isEmployeeMonthEditable(request.resource.data.performanceMonth)
