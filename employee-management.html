@@ -21,6 +21,35 @@ button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:
 .preview{display:flex;align-items:center;gap:12px;margin-top:8px}.preview img{width:74px;height:74px;object-fit:cover;border-radius:10px;background:#e8edf3}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.hidden{display:none!important}
 @media(max-width:600px){main{margin:10px auto;padding:0 10px 24px}.grid{grid-template-columns:1fr}.full{grid-column:auto}header{padding:12px}header strong{font-size:15px}}
 .field textarea{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:9px 10px;font:inherit;background:#fff;color:var(--ink);resize:vertical}.quality-employee-row{display:grid;grid-template-columns:minmax(130px,1fr) minmax(130px,1fr);gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:7px 9px}.quality-employee-row label{display:flex;align-items:center;gap:7px;font-size:12px}.quality-employee-row input{width:16px;min-height:16px;margin:0}.quality-employee-row select{min-height:32px;font-size:11px}.table-wrap th,.table-wrap td{border-bottom:1px solid var(--line);padding:8px 7px;text-align:left;vertical-align:middle;font-size:11px}.table-wrap th{background:#f6f8fb;color:#40536a;position:sticky;top:0}.table-wrap input,.table-wrap select{min-width:90px;min-height:34px;font-size:12px}.table-wrap td small{display:block;color:var(--muted);font-size:10px}.workers-date-list{display:flex;gap:4px;flex-wrap:wrap}.workers-date-list span{display:inline-block;border-radius:6px;padding:3px 6px;background:#f1f4f8;color:#304257;font-size:10px;font-weight:650}.workers-date-list.leave span{background:#ffe8ef;color:#9a244b}.workers-date-list.off span{background:#e8edf3;color:#40536a}.workers-date-list.unauthorized span{background:#dc2626;color:#fff}.workers-empty{color:var(--muted);font-size:11px}
+
+/* Match the main Bodyshop Tracker magenta theme */
+:root{--navy:#9d1b5b;--pink:#c51f5d;--bg:#fff7fb;--ink:#30202a;--muted:#786573;--line:#f0d7e4;--green:#e7f5ec;--red:#fff0f3;--tracker-accent:#c51f5d;--tracker-accent-dark:#8f174f;--tracker-accent-soft:#fce7f3}
+body{background:linear-gradient(180deg,#fff8fc 0%,#f8f1f6 100%);color:var(--ink)}
+header{background:linear-gradient(120deg,#8f174f 0%,#bd1f62 58%,#d52b70 100%);box-shadow:0 4px 18px #8f174f24}
+header small{color:#ffe3f0}
+header a{border-color:#f1b8d0;background:#ffffff12}
+.panel{border-color:var(--line);box-shadow:0 3px 14px #7b174018}
+h2,h3,h4{color:var(--tracker-accent-dark)}
+.hint,.person-info small,.workers-empty{color:var(--muted)}
+.status{background:#fce7f3;color:#7c2450}
+.status.error{background:#fff0f3;color:#a51f45}
+.status.success{background:#e7f5ec;color:#24643b}
+input,select,.field textarea{border-color:#e7c7d7;background:#fff;color:var(--ink)}
+input:focus,select:focus,.field textarea:focus{outline:2px solid #e8a2c2;outline-offset:1px;border-color:#c51f5d}
+button{background:linear-gradient(135deg,#a91c5b,#d4266c);box-shadow:0 2px 6px #a91c5b18}
+button:hover{filter:brightness(.96)}
+button.secondary{background:#f8e5ef;color:#8f174f;box-shadow:none}
+button.secondary:hover{background:#f3d7e5}
+.check{border-color:var(--line);background:#fff}
+.check input{accent-color:var(--tracker-accent)}
+.person,.quality-employee-row{border-color:var(--line);background:#fff}
+.avatar,.preview img{background:#fce7f3}
+.table-wrap th{background:#fceaf2;color:#7c2450}
+.table-wrap th,.table-wrap td{border-bottom-color:var(--line)}
+.workers-date-list span{background:#f8e5ef;color:#8f174f}
+.workers-date-list.leave span{background:#ffe8ef;color:#9a244b}
+.workers-date-list.off span{background:#f1eaf0;color:#675766}
+.workers-date-list.unauthorized span{background:#dc2626;color:#fff}
 </style>
 </head>
 <body>
