@@ -102,6 +102,11 @@
     return baseYears + Math.max(0, anniversaries);
   }
 
+  function validAnimationPath(value) {
+    const path = clean(value);
+    return !path || /^\/employee-media\/[A-Za-z0-9][A-Za-z0-9._-]*\.mp4$/i.test(path);
+  }
+
   function validateProfile(profile, existingProfiles) {
     const errors = [];
     const data = profile || {};
@@ -123,6 +128,9 @@
     }
     if (!validISODate(data.experienceReferenceDate)) {
       errors.push("Experience reference date must be a valid YYYY-MM-DD date.");
+    }
+    if (!validAnimationPath(data.animationUrl)) {
+      errors.push("Award animation must be a site-hosted MP4 path under /employee-media/.");
     }
     if (data.wallVisibility !== true && data.wallVisibility !== false) {
       errors.push("Wall visibility must be explicitly enabled or disabled.");
@@ -152,6 +160,7 @@
       experienceBaseYears: data.experienceBaseYears,
       experienceReferenceDate: data.experienceReferenceDate,
       photoDocumentId: clean(data.photoDocumentId) || null,
+      animationUrl: clean(data.animationUrl) || null,
       wallVisibility: data.wallVisibility === true,
       identityKeys: Array.from(new Set(Array.isArray(data.identityKeys) ? data.identityKeys : [])),
       createdAt: clean(data.createdAt) || nowISO,
@@ -172,6 +181,7 @@
     collectRosterEmployees: collectRosterEmployees,
     calculateCompletedExperienceYears: calculateCompletedExperienceYears,
     validateProfile: validateProfile,
+    validAnimationPath: validAnimationPath,
     makeProfileRecord: makeProfileRecord
   });
 
