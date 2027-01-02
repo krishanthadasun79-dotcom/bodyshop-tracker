@@ -3,6 +3,7 @@ name: Employee Management Firestore rules tests
 on:
   push:
     branches:
+      - main
       - employee-management-development
     paths:
       - "firestore.rules"
@@ -58,7 +59,7 @@ jobs:
             lines.push("| Package | Severity | Dependency | Affected range | Fix available |", "|---|---|---|---|---|");
             for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
               const fix = item.fixAvailable === true ? "Yes" : item.fixAvailable === false ? "No" : item.fixAvailable ? "Yes (breaking/major)" : "Not reported";
-          const clean = value => String(value ?? "—").replaceAll("|", "/");
+              const clean = value => String(value ?? "—").replaceAll("|", "/");
               lines.push(`|${clean(name)}|${clean(item.severity)}|${item.isDirect ? "Direct" : "Transitive"}|${clean(item.range)}|${clean(fix)}|`);
             }
           }
