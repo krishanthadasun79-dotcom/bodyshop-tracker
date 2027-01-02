@@ -13,7 +13,8 @@ Collection: `employeeProfiles/{employeeId}`
 - `identityKeys`: legacy/current Tracker role-name keys linked to this person.
 - `experienceBaseYears`: completed whole years entered by management.
 - `experienceReferenceDate`: anniversary anchor used to increment experience automatically.
-- `photoDocumentId`: reference to a separately stored compressed image document.\n- `animationUrl`: optional site-relative MP4 path matching `/employee-media/{filename}.mp4`; the same employee animation is reused on Gold and Silver award slides. The video file itself must be deployed as a static Hosting asset; it is not uploaded to Firestore.
+- `photoDocumentId`: reference to a separately stored compressed image document.
+- `animationUrl`: optional site-relative MP4 path matching `/employee-media/{filename}.mp4`; the same employee animation is reused on Gold and Silver award slides. The video file itself must be deployed as a static Hosting asset; it is not uploaded to Firestore.
 - `wallVisibility`: whether the profile appears in Meet the Team; this does not affect scoring or history.
 - `createdAt`, `createdBy`, `updatedAt`, `updatedBy`.
 
