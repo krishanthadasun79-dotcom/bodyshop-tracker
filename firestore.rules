@@ -212,7 +212,9 @@ service cloud.firestore {
 
     match /employeeMonthlyPerformance/{performanceId} {
       allow read: if isOwner();
-      allow create: if isOwner() && hasEmployeeAudit("employeeMonthlyPerformance", performanceId);
+      allow create: if isOwner()
+        && isEmployeeMonthEditable(request.resource.data.performanceMonth)
+        && hasEmployeeAudit("employeeMonthlyPerformance", performanceId);
       allow update: if isOwner()
         && resource.data.approvedSnapshot != true
         && isEmployeeMonthEditable(request.resource.data.performanceMonth)
