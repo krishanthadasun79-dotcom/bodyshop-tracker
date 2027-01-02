@@ -825,3 +825,50 @@ test("management cannot create an orphan audit without its target record", async
     timestamp: "2027-01-02T06:00:00.000Z"
   }));
 });
+
+test("approved-month correction revision requires matching correction progress", async () => {
+  const employeeId = "revision-employee";
+  const monthId = "2026-06";
+  const correctionId = "revision-correction";
+  const revisionId = employeeId + "_" + monthId + "_r2";
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "employeeMonthlyPerformance", employeeId + "_" + monthId), {
+      employeeId, performanceMonth: monthId, approvedSnapshot: true, revisionNumber: 1
+    });
+    await setDoc(doc(db, "employeeScoreCorrections", correctionId), {
+      sourceType: "quality", performanceMonth: monthId, employeeIds: [employeeId],
+      status: "Pending management approval", createdBy: "owner-uid"
+    });
+  });
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com", email_verified: true
+  }).firestore();
+  const correctionAuditId = "audit-revision-progress";
+  const performanceAuditId = "audit-revision-performance";
+  const correctionUpdate = {
+    approvedEmployeeIds: [employeeId], revisedPerformanceIds: [revisionId],
+    status: "Approved", awardReviewRequired: true, reviewRemarks: "Approved",
+    reviewedAt: "2027-01-02T06:00:00.000Z", reviewedBy: "owner-uid",
+    lastAuditId: correctionAuditId
+  };
+  const performance = {
+    employeeId, performanceMonth: monthId, revisionNumber: 2,
+    previousRevisionId: employeeId + "_" + monthId, correctionId,
+    correctionSourceType: "quality", approvedSnapshot: true,
+    status: "Approved (Corrected)", approvedBy: "owner-uid",
+    awardReviewRequired: true, finalTotalScore: 85, lastAuditId: performanceAuditId
+  };
+  const batch = writeBatch(db);
+  batch.update(doc(db, "employeeScoreCorrections", correctionId), correctionUpdate);
+  batch.set(doc(db, "employeeAuditLogs", correctionAuditId),
+    correctionAudit(correctionId, "score-correction-employee-approved", correctionUpdate));
+  batch.set(doc(db, "employeeMonthlyPerformance", revisionId), performance);
+  batch.set(doc(db, "employeeAuditLogs", performanceAuditId), {
+    targetCollection: "employeeMonthlyPerformance", targetId: revisionId,
+    action: "approved-month-performance-corrected", actorUid: "owner-uid",
+    actorName: "Management", timestamp: "2027-01-02T06:00:00.000Z",
+    before: null, after: performance
+  });
+  await assertSucceeds(batch.commit());
+});
