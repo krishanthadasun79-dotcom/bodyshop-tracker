@@ -501,7 +501,7 @@ function profileAudit(employeeId, auditId, after) {
   return {
     targetCollection: "employeeProfiles",
     targetId: employeeId,
-    action: "employee-profile-created",
+    action: "profile-created",
     actorUid: "owner-uid",
     actorName: "Management",
     timestamp: "2027-01-02T05:00:00.000Z",
