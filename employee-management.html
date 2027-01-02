@@ -336,7 +336,7 @@ async function loadMonthData(){
  monthlySettings=settings[0]||{effectiveFrom:month,standardDailyHours:8,weights:defaultWeights()};
  $("settingsEffectiveFrom").value=monthlySettings.effectiveFrom||month;
  $("standardDailyHours").value=monthlySettings.standardDailyHours||8;
- categoryDefinitions=Array.isArray(monthlySettings.categories)&&monthlySettings.categories.length?monthlySettings.categories.map(x=>({key:String(x.key),label:String(x.label),active:x.active!==false})):defaultCategoryDefinitions();defaultCategoryDefinitions().forEach(x=>{if(!categoryDefinitions.some(y=>y.key===x.key))categoryDefinitions.unshift(x)});renderCategoryManager();
+ categoryDefinitions=Array.isArray(monthlySettings.categories)&&monthlySettings.categories.length?monthlySettings.categories.map(x=>({key:String(x.key),label:String(x.label),active:x.active!==false})):defaultCategoryDefinitions();defaultCategoryDefinitions().forEach(x=>{if(!categoryDefinitions.some(y=>y.key===x.key))categoryDefinitions.unshift(x)});renderCategoryManager();renderWorkersOverview();
   const w=Object.assign(defaultWeights(),monthlySettings.weights||{});
  $("weightHoursSold").value=w.hoursSold;$("weightEfficiency").value=w.efficiency;$("weightUtilisation").value=w.utilisation;
  $("weightProductivity").value=w.productivity;$("weightAttendance").value=w.attendance;$("weightOnTime").value=w.onTime;$("weightQuality").value=w.quality;
