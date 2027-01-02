@@ -65,7 +65,7 @@ button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:
 <div class="field"><label for="weightAttendance">Attendance weight</label><input id="weightAttendance" type="number" min="0" step="0.5" value="10"></div>
 <div class="field"><label for="weightOnTime">On-time completion weight</label><input id="weightOnTime" type="number" min="0" step="0.5" value="20"></div>
 <div class="field"><label for="weightQuality">Quality of work weight</label><input id="weightQuality" type="number" min="0" step="0.5" value="20"></div>
-</div><div id="weightsTotal" class="hint">Total weight: 100 / 100</div><button id="saveSettingsBtn" type="button" class="secondary">Save new scoring settings</button>
+</div><div id="weightsTotal" class="hint">Total weight: 100 / 100</div><h4>Employee job categories</h4><p class="hint">Add categories used by employee profiles. Existing categories and historical employee records are retained; new categories become available after saving a settings version.</p><div class="field"><label for="newCategoryLabel">New category name</label><input id="newCategoryLabel" maxlength="50" placeholder="e.g. Mechanical Technician"></div><button id="addCategoryBtn" type="button" class="secondary">Add category</button><div id="categoryManagerList" class="checks"></div><button id="saveSettingsBtn" type="button" class="secondary">Save new scoring settings</button>
 </div>
 <div class="panel" style="background:#f8fafc">
 <h3>Unauthorized absence register</h3><p class="hint">Record an unauthorized absence date here. It is automatically included in attendance calculations for the selected month. Approved months require a separate score-correction approval.</p>
@@ -119,12 +119,15 @@ const auth=firebase.auth(),db=firebase.firestore(),trackerRef=db.collection("pri
 const profilesRef=db.collection("employeeProfiles"),numbersRef=db.collection("employeeNumberIndex"),photosRef=db.collection("employeeProfilePhotos"),auditRef=db.collection("employeeAuditLogs"),qualityRef=db.collection("employeeQualityIssues"),cyclesRef=db.collection("employeeMonthlyCycles"),correctionsRef=db.collection("employeeScoreCorrections"),jobRecordsRef=db.collection("employeeJobRecords"),delayRef=db.collection("employeeDelayAttributions"),attendanceRef=db.collection("employeeAttendanceRecords"),performanceRef=db.collection("employeeMonthlyPerformance"),settingsRef=db.collection("employeeScoringSettings"),unauthorizedRef=db.collection("employeeUnauthorizedLeave"),awardsRef=db.collection("employeeAwards");
 const $=id=>document.getElementById(id);
 const esc=value=>String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const categories=EmployeeManagementProfiles.VALID_CATEGORIES;
+const defaultCategoryDefinitions=()=>Object.entries({technician:"Technician",panelbeater:"Panel beater",painter:"Painter",detailer:"Detailer",tirealignment:"Tire / Wheel alignment"}).map(([key,label])=>({key,label,active:true}));
+let categoryDefinitions=defaultCategoryDefinitions();
 let user=null,roster=[],profiles=[],photos={},qualityIssues=[],corrections=[],jobRecords=[],delayAttributions=[],selectedRoster=null,selectedProfile=null,selectedQualityIssue=null,selectedDelayJob=null,selectedCorrection=null,existingPhotoUrl="",photoData=null,trackerData=null,monthlyCycle=null,monthlySettings=null,monthlyAttendance=[],monthlyPerformance=[],monthlyUnauthorized=[],monthlyCalculations=[],monthlyInputsDirty=false;
 function status(id,message,type){const el=$(id);el.textContent=message;el.classList.remove("hidden","error","success");if(type)el.classList.add(type)}
 function clearStatus(id){$(id).classList.add("hidden")}
 function profileFor(entry){const keys=new Set(entry.identityKeys||[]);const matches=profiles.filter(p=>(p.identityKeys||[]).some(k=>keys.has(k)));return matches.length===1?matches[0]:null}
-function categoryLabel(key){return ({technician:"Technician",panelbeater:"Panel beater",painter:"Painter",detailer:"Detailer",tirealignment:"Tire / Wheel alignment"})[key]||key}
+function categoryLabel(key){const definition=categoryDefinitions.find(x=>x.key===key);return definition?.label||({technician:"Technician",panelbeater:"Panel beater",painter:"Painter",detailer:"Detailer",tirealignment:"Tire / Wheel alignment"})[key]||key}
+function renderCategoryManager(){$("categoryManagerList").innerHTML=categoryDefinitions.map(x=>'<label class="check"><input type="checkbox" checked disabled> '+esc(x.label)+' <small>('+esc(x.key)+')</small></label>').join("");}
+function addEmployeeCategory(){const label=$("newCategoryLabel").value.trim();if(!label){status("monthlyStatus","Enter a category name before adding it.","error");return}const key=label.toLocaleLowerCase("en").replace(/[^a-z0-9]+/g,"").slice(0,32);if(!key||categoryDefinitions.some(x=>x.key===key||x.label.toLocaleLowerCase("en")===label.toLocaleLowerCase("en"))){status("monthlyStatus","That category already exists or cannot be used as a category key.","error");return}categoryDefinitions.push({key,label,active:true});$("newCategoryLabel").value="";renderCategoryManager();settingsDirty=true;updateWeightsTotal();status("monthlyStatus","Category added to the pending settings version. Save settings to make it available.","success");}
 function renderRoster(){
  $("rosterList").innerHTML=roster.map(entry=>{
   const profile=profileFor(entry),photo=profile&&photos[profile.employeeId],cats=(profile?.jobCategories||entry.jobCategories).map(categoryLabel).join(" · ");
@@ -143,7 +146,7 @@ function showEditor(entry,profile){
  $("experienceDate").value=profile?.experienceReferenceDate||new Date().toISOString().slice(0,10);
  $("wallVisibility").checked=profile?profile.wallVisibility!==false:true;$("profilePhoto").value="";$("animationUrl").value=profile?.animationUrl||"";
  $("photoPreview").src=existingPhotoUrl||"";$("photoHint").textContent=existingPhotoUrl?"Existing employee photo. Choose a new image to replace it.":"No photo uploaded yet.";
- $("categoryChecks").innerHTML=categories.map(key=>'<label class="check"><input type="checkbox" name="jobCategory" value="'+key+'" '+((profile?.jobCategories||entry.jobCategories).includes(key)?"checked":"")+'>'+categoryLabel(key)+'</label>').join("");
+ const assigned=profile?.jobCategories||entry.jobCategories;const profileCategoryKeys=[...categoryDefinitions.filter(x=>x.active!==false).map(x=>x.key),...assigned.filter(key=>!categoryDefinitions.some(x=>x.key===key))];$("categoryChecks").innerHTML=profileCategoryKeys.map(key=>'<label class="check"><input type="checkbox" name="jobCategory" value="'+esc(key)+'" '+(assigned.includes(key)?"checked":"")+">"+esc(categoryLabel(key))+"</label>").join("");
  clearStatus("formStatus");$("editorPanel").classList.remove("hidden");$("editorPanel").scrollIntoView({behavior:"smooth",block:"start"});
 }
 function selectedCategories(){return [...document.querySelectorAll('input[name="jobCategory"]:checked')].map(x=>x.value)}
@@ -297,7 +300,8 @@ async function loadMonthData(){
  monthlySettings=settings[0]||{effectiveFrom:month,standardDailyHours:8,weights:defaultWeights()};
  $("settingsEffectiveFrom").value=monthlySettings.effectiveFrom||month;
  $("standardDailyHours").value=monthlySettings.standardDailyHours||8;
- const w=Object.assign(defaultWeights(),monthlySettings.weights||{});
+ categoryDefinitions=Array.isArray(monthlySettings.categories)&&monthlySettings.categories.length?monthlySettings.categories.map(x=>({key:String(x.key),label:String(x.label),active:x.active!==false})):defaultCategoryDefinitions();defaultCategoryDefinitions().forEach(x=>{if(!categoryDefinitions.some(y=>y.key===x.key))categoryDefinitions.unshift(x)});renderCategoryManager();
+  const w=Object.assign(defaultWeights(),monthlySettings.weights||{});
  $("weightHoursSold").value=w.hoursSold;$("weightEfficiency").value=w.efficiency;$("weightUtilisation").value=w.utilisation;
  $("weightProductivity").value=w.productivity;$("weightAttendance").value=w.attendance;$("weightOnTime").value=w.onTime;$("weightQuality").value=w.quality;
  settingsDirty=false;updateWeightsTotal();renderMonthlyTable();
@@ -403,7 +407,7 @@ async function saveMonthlyInputs(){
  if(settingsDirty){status("monthlyStatus","Save the new scoring settings version before saving this month's inputs.","error");return}
  const results=calculateMonthlyResults();if(results.length!==profiles.length||!results.length){status("monthlyStatus","No complete employee roster is available.","error");return}
  const weights=EmployeeManagementEngine.validateWeights(monthlySettings?.weights||defaultWeights());
- const settingsSnapshot={settingsId:monthlySettings.id||null,effectiveFrom:monthlySettings.effectiveFrom||month,weights:weights,standardDailyHours:monthlySettings.standardDailyHours||8};
+ const settingsSnapshot={settingsId:monthlySettings.id||null,effectiveFrom:monthlySettings.effectiveFrom||month,weights:weights,standardDailyHours:monthlySettings.standardDailyHours||8,categories:(monthlySettings.categories||defaultCategoryDefinitions()).map(x=>({key:x.key,label:x.label,active:x.active!==false}))};
  const batch=db.batch(),cycleRef=cyclesRef.doc(month),cycleAudit=auditRef.doc();
  const existingCycle=monthlyCycle||null;
  results.forEach(item=>{
@@ -542,7 +546,7 @@ async function saveScoringSettings(){
  if(!Number.isFinite(settings.standardDailyHours)||settings.standardDailyHours<=0||!/^\d{4}-\d{2}$/.test(settings.effectiveFrom)){status("monthlyStatus","Enter valid standard daily hours and an effective month.","error");return}
  if(monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status)){status("monthlyStatus","This month is locked. Choose a future or editable month for new settings.","error");return}
  const doc=settingsRef.doc(),audit=auditRef.doc(),record={effectiveFrom:settings.effectiveFrom,standardDailyHours:settings.standardDailyHours,
-  weights:settings.weights,thresholdsVersion:"default-v1",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,lastAuditId:audit.id};
+  weights:settings.weights,categories:categoryDefinitions.map(x=>({key:x.key,label:x.label,active:x.active!==false})),thresholdsVersion:"default-v1",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,lastAuditId:audit.id};
  const batch=db.batch();batch.set(doc,record);
  batch.set(audit,{targetCollection:"employeeScoringSettings",targetId:doc.id,action:"scoring-settings-created",
   actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:record});
@@ -1031,7 +1035,7 @@ async function saveQualityDecision(decision){
 async function saveProfile(event){
  event.preventDefault();
  const input={employeeNumber:$("employeeNumber").value,name:$("employeeName").value,jobCategories:selectedCategories(),experienceBaseYears:Number($("experienceYears").value),experienceReferenceDate:$("experienceDate").value,animationUrl:$("animationUrl").value.trim(),wallVisibility:$("wallVisibility").checked,identityKeys:selectedRoster?.identityKeys||selectedProfile?.identityKeys||[]};
- const validation=EmployeeManagementProfiles.validateProfile(input,profiles);
+ const validation=EmployeeManagementProfiles.validateProfile(input,profiles,categoryDefinitions.filter(x=>x.active!==false).map(x=>x.key));
  if(!validation.valid){status("formStatus",validation.errors.join(" "),"error");return}
  const employeeId=selectedProfile?.employeeId||profilesRef.doc().id,now=new Date().toISOString(),actor=user;
  const profileRef=profilesRef.doc(employeeId),numberKey=EmployeeManagementProfiles.employeeNumberDocumentId(input.employeeNumber),numberRef=numbersRef.doc(numberKey);
@@ -1116,7 +1120,7 @@ $("qualityManagementList").addEventListener("click",e=>{
   $(id).addEventListener("input",()=>{settingsDirty=true;updateWeightsTotal();calculateMonthlyResults()});
   $(id).addEventListener("change",()=>{settingsDirty=true;updateWeightsTotal();calculateMonthlyResults()});
  });
- $("saveSettingsBtn").addEventListener("click",saveScoringSettings);
+ $("saveSettingsBtn").addEventListener("click",saveScoringSettings);$("addCategoryBtn").addEventListener("click",addEmployeeCategory);
  $("saveMonthlyInputsBtn").addEventListener("click",saveMonthlyInputs);
  $("approveMonthlyBtn").addEventListener("click",approveMonthlyResults);
  $("publishMonthlyBtn").addEventListener("click",publishMonthlyResults);
