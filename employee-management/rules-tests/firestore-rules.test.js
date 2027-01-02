@@ -837,7 +837,7 @@ test("approved-month correction revision requires matching correction progress",
       employeeId, performanceMonth: monthId, approvedSnapshot: true, revisionNumber: 1
     });
     await setDoc(doc(db, "employeeScoreCorrections", correctionId), {
-      sourceType: "quality", performanceMonth: monthId, employeeIds: [employeeId],
+      sourceType: "quality", sourceRecordId: "quality-issue-revision", performanceMonth: monthId, employeeIds: [employeeId],
       status: "Pending management approval", createdBy: "owner-uid"
     });
   });
@@ -884,7 +884,7 @@ test("approved-month correction revision is denied without an approved employee 
       employeeId, performanceMonth: monthId, approvedSnapshot: true, revisionNumber: 1
     });
     await setDoc(doc(db, "employeeScoreCorrections", correctionId), {
-      sourceType: "quality", performanceMonth: monthId, employeeIds: [employeeId],
+      sourceType: "quality", sourceRecordId: "quality-issue-revision", performanceMonth: monthId, employeeIds: [employeeId],
       status: "Pending management approval", createdBy: "owner-uid"
     });
   });
