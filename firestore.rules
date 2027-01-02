@@ -113,7 +113,6 @@ service cloud.firestore {
     function hasEmployeeAudit(targetCollection, targetId) {
       return request.resource.data.lastAuditId is string
         && !exists(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId))
-        && existsAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId))
         && getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.targetCollection == targetCollection
         && getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.targetId == targetId
         && getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.actorUid == request.auth.uid
