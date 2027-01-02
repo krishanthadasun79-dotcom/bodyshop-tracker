@@ -624,3 +624,173 @@ test("employee number changes must release the old index and reserve the new one
     profileAudit(employeeId, auditId, updatedProfile));
   await assertSucceeds(batch.commit());
 });
+
+
+async function seedAwardApprovalState(monthId, employeeId, score, awardType) {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "employeeProfiles", employeeId), {
+      employeeId,
+      name: "Award Winner",
+      jobCategories: ["painter"],
+      employeeNumber: "EMP-AWARD-1",
+      employeeNumberKey: "emp-award-1",
+      createdAt: "2027-01-01T05:00:00.000Z"
+    });
+    await setDoc(doc(db, "employeeMonthlyPerformance", `${employeeId}_${monthId}`), {
+      employeeId,
+      performanceMonth: monthId,
+      approvedSnapshot: false,
+      status: "Ready for Review",
+      finalTotalScore: score,
+      awardType: null
+    });
+    await setDoc(doc(db, "employeeMonthlyCycles", monthId), {
+      performanceMonth: monthId,
+      status: "Ready for Review",
+      goldWinner: null,
+      silverWinner: null,
+      createdAt: "2027-01-01T05:00:00.000Z"
+    });
+  });
+}
+
+function awardAudit(awardId, award) {
+  return {
+    targetCollection: "employeeAwards",
+    targetId: awardId,
+    action: "monthly-award-created",
+    actorUid: "owner-uid",
+    actorName: "Management",
+    timestamp: "2027-01-02T06:00:00.000Z",
+    before: null,
+    after: award
+  };
+}
+
+test("Gold award creation requires the matching approved cycle and performance snapshot", async () => {
+  const monthId = "2026-09";
+  const employeeId = "employee-award-gold";
+  const score = 96;
+  await seedAwardApprovalState(monthId, employeeId, score, "Gold");
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const performanceId = `${employeeId}_${monthId}`;
+  const performanceAuditId = "audit-award-performance";
+  const cycleAuditId = "audit-award-cycle";
+  const awardId = `${employeeId}_${monthId}_Gold`;
+  const awardAuditId = "audit-award-gold";
+  const performanceUpdate = {
+    approvedSnapshot: true,
+    status: "Approved",
+    approvedAt: "2027-01-02T06:00:00.000Z",
+    approvedBy: "owner-uid",
+    awardType: "Gold",
+    lastAuditId: performanceAuditId
+  };
+  const cycleUpdate = {
+    status: "Approved",
+    approvedAt: "2027-01-02T06:00:00.000Z",
+    approvedBy: "owner-uid",
+    goldWinner: employeeId,
+    silverWinner: null,
+    approvedRanking: [{ employeeId, score }],
+    updatedAt: "2027-01-02T06:00:00.000Z",
+    updatedBy: "owner-uid",
+    lastAuditId: cycleAuditId
+  };
+  const award = {
+    employeeId,
+    employeeName: "Award Winner",
+    jobCategories: ["painter"],
+    performanceMonth: monthId,
+    awardType: "Gold",
+    score,
+    starValue: 1,
+    createdAt: "2027-01-02T06:00:00.000Z",
+    createdBy: "owner-uid",
+    lastAuditId: awardAuditId
+  };
+  const batch = writeBatch(db);
+  batch.update(doc(db, "employeeMonthlyPerformance", performanceId), performanceUpdate);
+  batch.set(doc(db, "employeeAuditLogs", performanceAuditId), {
+    targetCollection: "employeeMonthlyPerformance",
+    targetId: performanceId,
+    action: "monthly-performance-approved",
+    actorUid: "owner-uid",
+    actorName: "Management",
+    timestamp: "2027-01-02T06:00:00.000Z",
+    before: null,
+    after: performanceUpdate
+  });
+  batch.update(doc(db, "employeeMonthlyCycles", monthId), cycleUpdate);
+  batch.set(doc(db, "employeeAuditLogs", cycleAuditId),
+    ownerAudit(monthId, cycleAuditId, "monthly-cycle-approved", cycleUpdate));
+  batch.set(doc(db, "employeeAwards", awardId), award);
+  batch.set(doc(db, "employeeAuditLogs", awardAuditId), awardAudit(awardId, award));
+  await assertSucceeds(batch.commit());
+});
+
+test("an award cannot be created if the cycle does not identify that employee as its winner", async () => {
+  const monthId = "2026-08";
+  const employeeId = "employee-not-winner";
+  await seedAwardApprovalState(monthId, employeeId, 90, "Gold");
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const awardId = `${employeeId}_${monthId}_Gold`;
+  const award = {
+    employeeId,
+    employeeName: "Award Winner",
+    jobCategories: ["painter"],
+    performanceMonth: monthId,
+    awardType: "Gold",
+    score: 90,
+    starValue: 1,
+    createdAt: "2027-01-02T06:00:00.000Z",
+    createdBy: "owner-uid",
+    lastAuditId: "audit-award-not-winner"
+  };
+  const batch = writeBatch(db);
+  batch.set(doc(db, "employeeAwards", awardId), award);
+  batch.set(doc(db, "employeeAuditLogs", award.lastAuditId),
+    awardAudit(awardId, award));
+  await assertFails(batch.commit());
+});
+
+test("an award cannot be created against an unapproved performance snapshot", async () => {
+  const monthId = "2026-07";
+  const employeeId = "employee-unapproved-award";
+  await seedAwardApprovalState(monthId, employeeId, 88, "Gold");
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(), "employeeMonthlyCycles", monthId), {
+      status: "Approved",
+      goldWinner: employeeId
+    });
+  });
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const awardId = `${employeeId}_${monthId}_Gold`;
+  const award = {
+    employeeId,
+    employeeName: "Award Winner",
+    jobCategories: ["painter"],
+    performanceMonth: monthId,
+    awardType: "Gold",
+    score: 88,
+    starValue: 1,
+    createdAt: "2027-01-02T06:00:00.000Z",
+    createdBy: "owner-uid",
+    lastAuditId: "audit-award-unapproved"
+  };
+  const batch = writeBatch(db);
+  batch.set(doc(db, "employeeAwards", awardId), award);
+  batch.set(doc(db, "employeeAuditLogs", award.lastAuditId),
+    awardAudit(awardId, award));
+  await assertFails(batch.commit());
+});
