@@ -32,6 +32,7 @@ body{display:flex;flex-direction:column;background:#fff8fc}
 .vehicle-grid.single .vehicle-box span{font-size:clamp(6px,.43vw,9px);letter-spacing:-.25px}
 .day-status{width:100%;display:flex;align-items:center;justify-content:center;color:#a51f45;font-size:clamp(7px,.58vw,11px);font-weight:900;letter-spacing:.1px;white-space:nowrap;background:#ffe5eb}
 .day-status.off{color:#475569;background:#e9edf2}
+.day-cell{position:relative}.day-unauthorized{position:absolute;z-index:2;top:1px;right:1px;min-width:12px;padding:1px 3px;border-radius:3px;background:#dc2626;color:#fff;font-size:clamp(6px,.48vw,9px);font-weight:900;line-height:1.2;text-align:center;box-shadow:0 1px 2px #0002;pointer-events:none}
 .empty-cell{width:100%;height:100%}
 .footer{height:22px;flex:0 0 22px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:#fff;color:#8b7180;font-size:9px;border-top:1px solid var(--line)}
 .auth{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;background:#fff7fb;padding:20px}
@@ -298,6 +299,10 @@ function moveSlide(direction){showSlideIndex(currentSlideIndex+direction);if(rot
 $("prevSlideBtn").addEventListener("click",()=>moveSlide(-1));
 $("nextSlideBtn").addEventListener("click",()=>moveSlide(1));
 $("playBtn").addEventListener("click",playPresentation);$("pauseBtn").addEventListener("click",pausePresentation);$("stopBtn").addEventListener("click",stopPresentation);
+function workerHasUnauthorizedAbsence(person,date){
+ const identity=person.key+"|"+person.name;
+ return employeeProfiles.some(profile=>(profile.identityKeys||[]).includes(identity)&&employeeUnauthorized.some(record=>record.employeeId===profile.employeeId&&record.date===date&&record.status!=="Voided"));
+}
 function render(data){
  vehicles=Array.isArray(data.vehicles)?data.vehicles:[];workers=data.workers||{};workerLeaveDays=data.workerLeaveDays||{};workerOffDays=data.workerOffDays||{};
  const roster=workerRoster().filter(p=>p.name.toLowerCase()!=="vinodha");
@@ -311,11 +316,11 @@ function render(data){
  const headers=dates.map(d=>{const wd=d.toLocaleDateString(undefined,{weekday:"short"}),monthStart=d.getDate()===1;return `<div class="day-head${monthStart?" month-start":""}"><small>${wd}</small><b>${d.getDate()}</b>${monthStart?`<em>${d.toLocaleDateString(undefined,{month:"short"})}</em>`:""}</div>`;}).join("");
  const todayKey=today();
  const body=roster.map(person=>{const color=colorFor(roster,person),events=workerEvents(person),worker=`<div class="worker-cell" title="${escapeHtml(person.name)}"><i class="worker-dot" style="background:${color}"></i><span class="worker-name">${escapeHtml(person.name)}</span></div>`;
-  const cells=dates.map(d=>{const date=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,classes=`day-cell${date===todayKey?" today":""}${d.getDate()===1?" month-start":""}`,status=leaveStatus(person.key,person.name,date),dayEvents=events.filter(e=>e.kind==="job"?(e.start<=date&&e.end>=date):e.dates.includes(date)),statusHtml=status?`<div class="day-status${status==="OFF"?" off":""}">${status}</div>`:"";
+  const cells=dates.map(d=>{const date=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,classes=`day-cell${date===todayKey?" today":""}${d.getDate()===1?" month-start":""}`,status=leaveStatus(person.key,person.name,date),unauthorized=workerHasUnauthorizedAbsence(person,date),dayEvents=events.filter(e=>e.kind==="job"?(e.start<=date&&e.end>=date):e.dates.includes(date)),statusHtml=status?`<div class="day-status${status==="OFF"?" off":""}">${status}</div>`:"",unauthorizedHtml=unauthorized?'<span class="day-unauthorized" title="Unauthorized absenteeism">A</span>':"";
    if(status)return `<div class="${classes}">${statusHtml}</div>`;
-   if(!dayEvents.length)return `<div class="${classes}">${statusHtml||'<div class="empty-cell"></div>'}</div>`;
+   if(!dayEvents.length)return `<div class="${classes}">${unauthorizedHtml}${statusHtml||'<div class="empty-cell"></div>'}</div>`;
    const cols=dayEvents.length===1?"single":(dayEvents.length>=3?"two-plus three-eligible":"two-plus"),boxes=dayEvents.map(e=>{if(e.kind==="booking"){const reg=e.booking.reg||"Vehicle",vehicleName=[e.booking.make,e.booking.model].filter(Boolean).join(" ");return `<div class="vehicle-box booking-box" title="${escapeHtml(reg)} · ${escapeHtml(vehicleName)} · BOOKING"><span>🗓️ ${escapeHtml(reg)} · BOOKING</span></div>`;}const v=e.vehicle;return `<div class="vehicle-box" style="--worker-color:${color}" title="${escapeHtml(v.registration||"Vehicle")} · ${escapeHtml(v.stage||"")}"><span>${escapeHtml(v.registration||"Vehicle")}</span></div>`;}).join("");
-   return `<div class="${classes}">${statusHtml}<div class="vehicle-grid ${cols}">${boxes}</div></div>`;
+   return `<div class="${classes}">${unauthorizedHtml}${statusHtml}<div class="vehicle-grid ${cols}">${boxes}</div></div>`;
   }).join("");return worker+cells;
  }).join("");
  calendar.style.gridTemplateRows=`34px repeat(${Math.max(roster.length,1)},minmax(0,1fr))`;
