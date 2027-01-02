@@ -215,3 +215,19 @@ The expanded Firestore Emulator run for the award-source restrictions passed:
 The audit layer now has a collection-to-action allowlist for the known management UI write operations. Management audit creation must use an allowed action for its target collection and must be written atomically with a target record whose `lastAuditId` points back to that audit document. Front Desk remains limited to quality-issue create/update audit actions, with the same target linkage check. Audit updates and deletes remain denied.
 
 The audit-action mapping and bidirectional target-link checks are being validated against the Emulator suite. S6 remains open until the complete set of current UI write paths is confirmed against the allowlist and the tests pass.
+
+
+### Approved-month correction revision exception
+
+Review of the actual correction approval transaction found an important exception to the normal closed-month create restriction: the UI creates a new immutable `Approved (Corrected)` performance revision after management approves a correction for an individual employee. The create rule now permits this path only when the same atomic write:
+- updates a pending correction for that employee and month;
+- adds that employee to the correction's approved list and the new revision ID to its revision list;
+- retains the correction source type and month;
+- references the previous approved snapshot for the same employee/month with the next revision number; and
+- creates the matching audit record.
+
+Ordinary new performance records remain blocked for closed months. A corresponding Emulator test has been added and is awaiting the current test run.
+
+### Audit test adjustment
+
+The first audit-link implementation attempted to construct a Firestore document path from a dynamic collection field, which the Emulator rejected. It has been replaced with explicit, collection-specific target checks. The audit allowlist and orphan-audit tests remain in place; the revised Emulator run is pending.
