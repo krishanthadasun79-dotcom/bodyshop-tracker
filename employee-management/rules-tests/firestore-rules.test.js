@@ -143,6 +143,67 @@ test("Front Desk can create a pending quality issue with its audit in one batch"
   await assertSucceeds(batch.commit());
 });
 
+test("all five Front Desk accounts can create and update only pending quality reports with matching audit records", async () => {
+  const frontDeskUids = [
+    "ICBo0Yowmkghb28ZkKUiSgFlpZl1",
+    "zl8nrHOnDpWJf0FJcHW67jZK3ax1",
+    "0dvgXu6g4qSncyYGlfbBWz0z7ut1",
+    "OCvlNsZm1nXoXwVqmkntsjVcZDv2",
+    "5AKQnZQcTAZsJ7HX0rkctDs0Er82"
+  ];
+
+  for (const [index, uid] of frontDeskUids.entries()) {
+    const db = testEnv.authenticatedContext(uid).firestore();
+    const issueId = `frontdesk-account-${index + 1}-issue`;
+    const createAuditId = `frontdesk-account-${index + 1}-create-audit`;
+    const issue = qualityIssue(issueId, {
+      createdBy: uid,
+      updatedBy: uid,
+      lastAuditId: createAuditId
+    });
+    const createBatch = writeBatch(db);
+    createBatch.set(doc(db, "employeeQualityIssues", issueId), issue);
+    createBatch.set(doc(db, "employeeAuditLogs", createAuditId), {
+      targetCollection: "employeeQualityIssues",
+      targetId: issueId,
+      action: "quality-issue-created",
+      actorUid: uid,
+      actorName: "Front Desk",
+      timestamp: "2027-01-02T05:00:00.000Z",
+      before: null,
+      after: issue
+    });
+    await assertSucceeds(createBatch.commit());
+
+    const updateAuditId = `frontdesk-account-${index + 1}-update-audit`;
+    const updatedIssue = {
+      ...issue,
+      description: "Updated paint finish concern",
+      updatedAt: "2027-01-02T06:00:00.000Z",
+      updatedBy: uid,
+      lastAuditId: updateAuditId
+    };
+    const updateBatch = writeBatch(db);
+    updateBatch.update(doc(db, "employeeQualityIssues", issueId), {
+      description: updatedIssue.description,
+      updatedAt: updatedIssue.updatedAt,
+      updatedBy: uid,
+      lastAuditId: updateAuditId
+    });
+    updateBatch.set(doc(db, "employeeAuditLogs", updateAuditId), {
+      targetCollection: "employeeQualityIssues",
+      targetId: issueId,
+      action: "quality-issue-updated",
+      actorUid: uid,
+      actorName: "Front Desk",
+      timestamp: "2027-01-02T06:00:00.000Z",
+      before: issue,
+      after: updatedIssue
+    });
+    await assertSucceeds(updateBatch.commit());
+  }
+});
+
 test("Front Desk cannot create a quality issue already marked verified", async () => {
   const db = testEnv.authenticatedContext(frontDeskUid).firestore();
   const issueId = "frontdesk-verified-issue";
