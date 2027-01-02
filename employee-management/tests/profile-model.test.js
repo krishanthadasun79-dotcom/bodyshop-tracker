@@ -70,3 +70,21 @@ test("profile record keeps permanent ID and only approved profile fields", () =>
   assert.equal("dateOfBirth" in record, false);
   assert.equal("employmentStatus" in record, false);
 });
+
+test("management-defined categories can be assigned without changing the Tracker role map", () => {
+  const profile = {
+    employeeId: "employee-custom-1",
+    employeeNumber: "A-205",
+    name: "Nimal",
+    jobCategories: ["technician", "mechanicaltechnician"],
+    experienceBaseYears: 2,
+    experienceReferenceDate: "2024-01-01",
+    wallVisibility: true,
+    identityKeys: ["technician|Nimal"]
+  };
+  const allowed = ["technician", "panelbeater", "painter", "detailer", "tirealignment", "mechanicaltechnician"];
+  assert.equal(profiles.validateProfile(profile, [], allowed).valid, true);
+  assert.equal(profiles.validateProfile({ ...profile, jobCategories: ["unknowncategory"] }, [], allowed).valid, false);
+  assert.equal(profiles.ROLE_MAP["Technicians"], "technician");
+  assert.equal(profiles.canonicalWorkerKey("technician", "Nimal"), "technician|nimal");
+});
