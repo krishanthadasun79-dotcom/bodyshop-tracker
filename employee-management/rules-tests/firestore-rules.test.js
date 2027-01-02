@@ -84,6 +84,103 @@ test("Front Desk cannot access the private Tracker owner document", async () => 
   await assertFails(getDoc(doc(db, "privateTracker", "ownerData")));
 });
 
+test("Front Desk can create, update and delete its own booking while advancing the shared lock", async () => {
+  const db = testEnv.authenticatedContext(frontDeskUid).firestore();
+  const bookingId = "frontdesk-booking-own";
+  const booking = {
+    createdBy: frontDeskUid,
+    createdByUsername: "frontdesk1",
+    createdAt: new Date("2027-01-02T05:00:00.000Z"),
+    reg: "ABC-1234",
+    model: "Model X",
+    start: "2027-01-05",
+    days: 2,
+    dates: ["2027-01-05", "2027-01-06"],
+    workers: ["Chathuranga"],
+    workerIds: ["panelbeater|Chathuranga"],
+    updatedAt: new Date("2027-01-02T05:00:00.000Z")
+  };
+
+  await assertSucceeds(setDoc(doc(db, "frontOfficeBookings", bookingId), booking));
+  await assertSucceeds(setDoc(doc(db, "frontOfficeSystem", "bookingLock"), {
+    version: 1,
+    updatedAt: new Date("2027-01-02T05:00:00.000Z"),
+    updatedBy: frontDeskUid
+  }));
+
+  await assertSucceeds(updateDoc(doc(db, "frontOfficeBookings", bookingId), {
+    reg: "XYZ-9876",
+    updatedAt: new Date("2027-01-02T06:00:00.000Z"),
+    modifiedAt: new Date("2027-01-02T06:00:00.000Z"),
+    modifiedBy: frontDeskUid,
+    modifiedByUsername: "frontdesk1"
+  }));
+  await assertSucceeds(updateDoc(doc(db, "frontOfficeSystem", "bookingLock"), {
+    version: 2,
+    updatedAt: new Date("2027-01-02T06:00:00.000Z"),
+    updatedBy: frontDeskUid
+  }));
+  await assertSucceeds(deleteDoc(doc(db, "frontOfficeBookings", bookingId)));
+});
+
+test("Front Desk cannot modify or delete another account's booking", async () => {
+  const otherUid = "zl8nrHOnDpWJf0FJcHW67jZK3ax1";
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "frontOfficeBookings", "other-booking"), {
+      createdBy: otherUid,
+      createdByUsername: "frontdesk2",
+      createdAt: new Date("2027-01-02T05:00:00.000Z"),
+      reg: "DEF-4567",
+      model: "Model Y",
+      start: "2027-01-05",
+      days: 1,
+      dates: ["2027-01-05"],
+      workers: ["Yapa"],
+      workerIds: ["painter|Yapa"]
+    });
+  });
+
+  const db = testEnv.authenticatedContext(frontDeskUid).firestore();
+  await assertFails(updateDoc(doc(db, "frontOfficeBookings", "other-booking"), {
+    reg: "HIJ-1111",
+    modifiedBy: frontDeskUid
+  }));
+  await assertFails(deleteDoc(doc(db, "frontOfficeBookings", "other-booking")));
+});
+
+test("Front Desk cannot change booking ownership or inject unapproved booking fields", async () => {
+  const db = testEnv.authenticatedContext(frontDeskUid).firestore();
+  const bookingId = "frontdesk-booking-fields";
+  await setDoc(doc(db, "frontOfficeBookings", bookingId), {
+    createdBy: frontDeskUid,
+    createdByUsername: "frontdesk1",
+    createdAt: new Date("2027-01-02T05:00:00.000Z"),
+    reg: "ABC-1234",
+    model: "Model X",
+    start: "2027-01-05",
+    days: 1,
+    dates: ["2027-01-05"],
+    workers: ["Chathuranga"],
+    workerIds: ["panelbeater|Chathuranga"]
+  });
+
+  await assertFails(updateDoc(doc(db, "frontOfficeBookings", bookingId), {
+    createdBy: "attacker",
+    modifiedBy: frontDeskUid
+  }));
+  await assertFails(updateDoc(doc(db, "frontOfficeBookings", bookingId), {
+    managementApproved: true,
+    modifiedBy: frontDeskUid
+  }));
+  await assertFails(deleteDoc(doc(db, "frontOfficeSystem", "bookingLock")));
+});
+
+test("Front Desk cannot read or write the private Tracker owner document", async () => {
+  const db = testEnv.authenticatedContext(frontDeskUid).firestore();
+  await assertFails(getDoc(doc(db, "privateTracker", "ownerData")));
+  await assertFails(setDoc(doc(db, "privateTracker", "ownerData"), { vehicles: [] }));
+});
+
 test("employee profiles cannot be deleted, including by the owner", async () => {
   const db = testEnv.authenticatedContext("owner-uid", {
     email: "krishanthadasun79@gmail.com",
