@@ -250,10 +250,61 @@ service cloud.firestore {
 
     match /employeeScoreCorrections/{correctionId} {
       allow read: if isOwner();
-      allow create: if isOwner() && hasEmployeeAudit("employeeScoreCorrections", correctionId);
+      allow create: if isOwner()
+        && request.resource.data.sourceType in ["quality", "delay", "attendance"]
+        && request.resource.data.performanceMonth is string
+        && request.resource.data.employeeIds is list
+        && request.resource.data.employeeIds.size() > 0
+        && request.resource.data.status == "Pending management approval"
+        && request.resource.data.createdBy == request.auth.uid
+        && hasEmployeeAudit("employeeScoreCorrections", correctionId);
       allow update: if isOwner()
         && resource.data.status == "Pending management approval"
-        && hasEmployeeAudit("employeeScoreCorrections", correctionId);
+        && hasEmployeeAudit("employeeScoreCorrections", correctionId)
+        && (
+          (
+            request.resource.data.status in ["Pending management approval", "Approved"]
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "approvedEmployeeIds", "revisedPerformanceIds", "awardReviewRequired",
+              "reviewRemarks", "reviewedAt", "reviewedBy", "lastAuditId"
+            ])
+            && request.resource.data.employeeIds == resource.data.employeeIds
+            && request.resource.data.performanceMonth == resource.data.performanceMonth
+            && request.resource.data.sourceType == resource.data.sourceType
+            && request.resource.data.sourceRecordId == resource.data.sourceRecordId
+            && request.resource.data.approvedEmployeeIds is list
+            && request.resource.data.approvedEmployeeIds.size()
+              == (resource.data.approvedEmployeeIds is list
+                ? resource.data.approvedEmployeeIds.size() + 1 : 1)
+            && request.resource.data.approvedEmployeeIds.hasAll(
+              resource.data.approvedEmployeeIds is list
+                ? resource.data.approvedEmployeeIds : []
+            )
+            && request.resource.data.approvedEmployeeIds.hasOnly(resource.data.employeeIds)
+            && request.resource.data.revisedPerformanceIds is list
+            && request.resource.data.revisedPerformanceIds.size()
+              == (resource.data.revisedPerformanceIds is list
+                ? resource.data.revisedPerformanceIds.size() + 1 : 1)
+            && request.resource.data.awardReviewRequired == true
+            && request.resource.data.reviewedBy == request.auth.uid
+            && (
+              (request.resource.data.status == "Pending management approval"
+                && request.resource.data.approvedEmployeeIds.size() < resource.data.employeeIds.size())
+              || (request.resource.data.status == "Approved"
+                && request.resource.data.approvedEmployeeIds.size() == resource.data.employeeIds.size())
+            )
+          )
+          || (
+            request.resource.data.status == "Rejected"
+            && (!(resource.data.approvedEmployeeIds is list)
+              || resource.data.approvedEmployeeIds.size() == 0)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "status", "reviewRemarks", "reviewedAt", "reviewedBy", "lastAuditId"
+            ])
+            && request.resource.data.employeeIds == resource.data.employeeIds
+            && request.resource.data.reviewedBy == request.auth.uid
+          )
+        );
       allow delete: if false;
     }
   }
