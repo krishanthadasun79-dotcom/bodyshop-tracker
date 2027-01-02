@@ -158,3 +158,20 @@ The current UI's explicit audit action strings include the following operation f
 The rule design must map each action to its target collection and permitted operation. For example, Front Desk remains limited to `quality-issue-created` and `quality-issue-updated` on pending quality issues. Management-only actions must remain owner-only. The action strings alone are not sufficient proof of audit integrity: the rules must also validate actor identity, target linkage, immutable creation metadata, and appropriate before/after fields.
 
 **Coverage note:** this inventory was extracted from the current development-branch UI source. It should be rechecked after any UI write-path changes and before finalizing rule allowlists.
+
+
+## Security hardening progress — 2 January 2027
+
+The following narrow rule changes have now been implemented on `employee-management-development`:
+
+- **S2 — monthly performance creation:** a new `employeeMonthlyPerformance` record must belong to an editable month. A new record can no longer be created after the associated cycle is Approved or Published. The separate score-correction workflow remains the intended path for post-approval changes.
+- **S1 — monthly cycle transitions:** updates are now field-restricted by transition. Recalculation while Pending Inputs / Ready for Review has a limited input-field allowlist; Ready for Review → Approved permits approval and ranking metadata only; Approved → Published permits publication metadata only. Scoring snapshots and approval metadata cannot be changed as part of publication.
+
+The Firestore Emulator test suite has also been expanded to cover:
+- Front Desk creation of a pending quality issue with its matching audit entry in the same batch.
+- Rejection of Front Desk attempts to create an already-verified issue or edit an issue after management verification.
+- Non-deletability of quality issue records and audit history.
+- Rejection of new performance records for an Approved month, while allowing creation for an editable month.
+- Successful publication using only publication metadata, and rejection of a publication batch that also changes the approved scoring snapshot.
+
+The first expanded Emulator run completed successfully before the S1/S2 rule hardening. The Emulator and unit-test workflows for the subsequent S1/S2 hardening commit are running; their result must be checked before marking these new rule cases validated. S3–S6 remain open. No production rules, live data, main branch or Hosting deployment have been changed.
