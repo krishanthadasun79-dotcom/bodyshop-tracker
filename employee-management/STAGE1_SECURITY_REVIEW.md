@@ -201,3 +201,17 @@ The corrected score-correction and employee-number index test suite completed su
 ### S5 — award-source validation in progress
 
 Award creation has now been narrowed to the approval transaction: the award must match the Approved cycle's Gold/Silver winner, the corresponding approved monthly performance snapshot and score, and the employee profile. The award ID, creator, star value, and audit link are also checked. Emulator tests cover valid Gold creation, a non-winner, and an unapproved performance snapshot. The new S5 Emulator run is pending; S5 is not yet marked closed.
+
+
+### S5 validation result
+
+The expanded Firestore Emulator run for the award-source restrictions passed:
+- Valid Gold award creation in the same atomic approval batch was accepted.
+- Award creation for an employee who is not the recorded winner was denied.
+- Award creation without an approved employee performance snapshot was denied.
+
+### S6 — audit integrity hardening in progress
+
+The audit layer now has a collection-to-action allowlist for the known management UI write operations. Management audit creation must use an allowed action for its target collection and must be written atomically with a target record whose `lastAuditId` points back to that audit document. Front Desk remains limited to quality-issue create/update audit actions, with the same target linkage check. Audit updates and deletes remain denied.
+
+The audit-action mapping and bidirectional target-link checks are being validated against the Emulator suite. S6 remains open until the complete set of current UI write paths is confirmed against the allowlist and the tests pass.
