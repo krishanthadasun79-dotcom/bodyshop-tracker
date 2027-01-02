@@ -50,6 +50,23 @@ button.secondary:hover{background:#f3d7e5}
 .workers-date-list.leave span{background:#ffe8ef;color:#9a244b}
 .workers-date-list.off span{background:#f1eaf0;color:#675766}
 .workers-date-list.unauthorized span{background:#dc2626;color:#fff}
+
+.worker-availability-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:10px 0}
+.worker-date-heading{font-size:10px;text-align:center;color:var(--muted);font-weight:750;padding:4px 0}
+.worker-date-option{min-height:36px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;background:#fff;cursor:pointer;font-size:12px}
+.worker-date-option input{width:15px;min-height:15px;accent-color:var(--tracker-accent,#c51f5d);margin:0}
+.worker-date-option:has(input:checked){background:#fce7f3;border-color:#d77ba4;color:#8f174f;font-weight:800}
+.worker-capacity-row{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:9px;padding:9px;background:#fff;min-width:0}
+.worker-capacity-row .worker-capacity-label{min-width:0;flex:1;font-size:12px;font-weight:700;overflow-wrap:anywhere}
+.worker-capacity-row input{width:82px;min-width:72px}
+.worker-capacity-row button{padding:7px 9px;font-size:11px}
+.worker-saved-date{display:inline-flex;align-items:center;gap:4px;margin:3px;padding:3px 6px;border-radius:7px;background:#f8e5ef;color:#8f174f;font-size:11px}
+.worker-saved-date.off{background:#f1eaf0;color:#675766}
+.worker-saved-date button{padding:0 4px;background:transparent;color:inherit;box-shadow:none;font-size:15px}
+.worker-date-option.has-unauthorized{border-color:#dc2626;background:#fff0f3}
+.worker-unauthorized-flag{font-size:9px;line-height:1;color:#fff;background:#dc2626;border-radius:4px;padding:2px 4px;font-weight:900}
+.worker-date-option:has(input:checked).has-unauthorized{box-shadow:inset 0 0 0 1px #dc2626}
+@media(max-width:600px){.worker-capacity-row{flex-wrap:wrap}.worker-capacity-row .worker-capacity-label{flex-basis:100%}}
 </style>
 </head>
 <body>
@@ -63,8 +80,23 @@ button.secondary:hover{background:#f3d7e5}
 <div class="panel"><div class="toolbar"><div><h2>Employee directory</h2><p class="hint">Profiles are linked to the existing Tracker roster. One person can have multiple job categories.</p></div><button id="refreshBtn" class="secondary" type="button">Refresh</button></div>
 <div id="pageStatus" class="status">Loading the current Tracker roster…</div><div id="rosterList" class="roster"></div></div>
 <div class="panel" id="workersOverviewPanel">
- <div class="toolbar"><div><h2>Workers · Leave, OFF and capacity</h2><p class="hint">Read-only integration preview from the existing Tracker ownerData. No records can be changed here yet.</p></div><div class="field"><label for="workersOverviewMonth">Calendar month</label><input id="workersOverviewMonth" type="month"></div></div>
+ <div class="toolbar"><div><h2>Workers · Leave, OFF and capacity</h2><p class="hint">Manage approved leave and OFF dates in the Tracker’s existing worker records. Unauthorized absenteeism remains a separate attendance record and never changes booking availability.</p></div><div class="field"><label for="workersOverviewMonth">Calendar month</label><input id="workersOverviewMonth" type="month"></div></div>
  <div id="workersOverviewStatus" class="status">Loading existing worker availability…</div>
+ <div class="panel" style="background:#fffafd">
+  <h3>Worker leave / OFF calendar</h3>
+  <div class="grid">
+   <div class="field"><label for="workerAvailabilityEmployee">Employee</label><select id="workerAvailabilityEmployee"><option value="">Select employee</option><option value="*">All workers</option></select></div>
+   <div class="field"><label for="workerAvailabilityType">Record type</label><select id="workerAvailabilityType"><option value="LEAVE">Approved leave</option><option value="OFF">OFF</option></select></div>
+  </div>
+  <div id="workerAvailabilityDateGrid" class="worker-availability-grid"></div>
+  <div class="toolbar"><span id="workerAvailabilitySelectedCount" class="hint">0 dates selected</span><button id="saveWorkerAvailabilityBtn" type="button">Apply selected dates</button></div>
+  <div id="workerAvailabilitySavedList" class="hint" style="margin-top:9px">Select an employee to view saved dates.</div>
+ </div>
+ <div class="panel" style="background:#fffafd">
+  <h3>Worker booking capacity</h3>
+  <p class="hint">Set the maximum number of vehicles per working day for each worker category. A multi-category employee retains a separate capacity for each existing Tracker role key.</p>
+  <div id="workerCapacityEditor" class="roster"></div>
+ </div>
  <div class="table-wrap" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:760px"><thead><tr><th>Employee / category</th><th>Approved leave dates</th><th>OFF dates</th><th>Unauthorized absenteeism</th><th>Booking capacity</th></tr></thead><tbody id="workersOverviewBody"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
 </div>
 <div class="panel"><h2>Quality issue verification</h2><p class="hint">Review reports submitted by Front Office. Customer concerns remain unscored until you verify responsibility and employee attribution.</p><div id="qualityManagementStatus" class="status">Loading quality issues…</div><div id="qualityManagementList" class="roster"></div></div>
@@ -144,6 +176,8 @@ button.secondary:hover{background:#f3d7e5}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="./employee-management/profile-model.js"></script>
 <script src="./employee-management/engine.js"></script>
+<script src="./employee-management/owner-data-repository.js"></script>
+<script src="./employee-management/worker-availability-model.js"></script>
 <script>
 (function(){
 "use strict";
@@ -156,7 +190,8 @@ const $=id=>document.getElementById(id);
 const esc=value=>String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const defaultCategoryDefinitions=()=>Object.entries({technician:"Technician",panelbeater:"Panel beater",painter:"Painter",detailer:"Detailer",tirealignment:"Tire / Wheel alignment"}).map(([key,label])=>({key,label,active:true}));
 let categoryDefinitions=defaultCategoryDefinitions();
-let user=null,roster=[],profiles=[],photos={},qualityIssues=[],corrections=[],jobRecords=[],delayAttributions=[],selectedRoster=null,selectedProfile=null,selectedQualityIssue=null,selectedDelayJob=null,selectedCorrection=null,existingPhotoUrl="",photoData=null,trackerData=null,monthlyCycle=null,monthlySettings=null,monthlyAttendance=[],monthlyPerformance=[],monthlyUnauthorized=[],monthlyCalculations=[],monthlyInputsDirty=false;
+let trackerRevision=0;
+let user=null,roster=[],profiles=[],photos={},qualityIssues=[],corrections=[],jobRecords=[],delayAttributions=[],selectedRoster=null,selectedProfile=null,selectedQualityIssue=null,selectedDelayJob=null,selectedCorrection=null,existingPhotoUrl="",photoData=null,trackerData=null,monthlyCycle=null,monthlySettings=null,monthlyAttendance=[],monthlyPerformance=[],monthlyUnauthorized=[],workersUnauthorized=[],workersUnauthorizedMonth="",monthlyCalculations=[],monthlyInputsDirty=false;
 function status(id,message,type){const el=$(id);el.textContent=message;el.classList.remove("hidden","error","success");if(type)el.classList.add(type)}
 function clearStatus(id){$(id).classList.add("hidden")}
 function profileFor(entry){const keys=new Set(entry.identityKeys||[]);const matches=profiles.filter(p=>(p.identityKeys||[]).some(k=>keys.has(k)));return matches.length===1?matches[0]:null}
@@ -174,26 +209,127 @@ function trackerKeysForRosterEntry(entry){
  if(name==="vinodhan")keys.push("detailer|Vinodha");
  return [...new Set(keys)];
 }
+function trackerActiveKeysForRosterEntry(entry){
+ return [...new Set(entry.identityKeys||[])];
+}
+function availabilityKeysForSelection(){
+ const selected=$("workerAvailabilityEmployee")?.value||"";
+ if(selected==="*")return [...new Set(roster.flatMap(entry=>trackerActiveKeysForRosterEntry(entry)))];
+ const entry=roster.find(item=>item.identityKey===selected);
+ return entry?trackerActiveKeysForRosterEntry(entry):[];
+}
+async function loadWorkersUnauthorizedForMonth(month){
+ if(workersUnauthorizedMonth===month)return;
+ const snapshot=await unauthorizedRef.where("performanceMonth","==",month).get();
+ workersUnauthorized=snapshot.docs.map(doc=>({id:doc.id,...doc.data()}));
+ workersUnauthorizedMonth=month;
+}
+function renderWorkerAvailabilityDateGrid(){
+ const grid=$("workerAvailabilityDateGrid"),month=$("workersOverviewMonth").value;
+ if(!grid)return;
+ if(!/^\d{4}-\d{2}$/.test(month)){grid.innerHTML='<span class="hint">Choose a calendar month.</span>';return;}
+ const [year,monthNumber]=month.split("-").map(Number),days=new Date(year,monthNumber,0).getDate(),offset=new Date(year,monthNumber-1,1).getDay();
+ const selected=$("workerAvailabilityEmployee").value,type=$("workerAvailabilityType").value;
+ const keys=availabilityKeysForSelection(),map=type==="OFF"?trackerData?.workerOffDays:trackerData?.workerLeaveDays;
+ const saved=selected&&selected!=="*"?new Set([...new Set(keys.flatMap(key=>trackerDateValues(map,key,month))) ]):new Set();
+ const entry=roster.find(item=>item.identityKey===selected),employeeId=entry?profileFor(entry)?.employeeId:null;
+ const unauthorized=new Set(workersUnauthorized.filter(item=>employeeId&&item.employeeId===employeeId&&item.status!=="Voided"&&String(item.date||"").startsWith(month+"-")).map(item=>item.date));
+ const weekdays=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+ grid.innerHTML=weekdays.map(day=>'<div class="worker-date-heading">'+day+'</div>').join("")+
+  Array.from({length:offset},()=>"<span></span>").join("")+
+  Array.from({length:days},(_,index)=>{const day=index+1,date=month+"-"+String(day).padStart(2,"0"),absent=unauthorized.has(date);return '<label class="worker-date-option '+(absent?"has-unauthorized":"")+'" '+(absent?'title="Unauthorized absenteeism recorded; this does not change Tracker availability"':"")+'><input type="checkbox" value="'+date+'" data-worker-date '+(saved.has(date)?"checked":"")+"><span>"+day+"</span>"+(absent?'<small class="worker-unauthorized-flag">A</small>':"")+"</label>"}).join("");
+ $("workerAvailabilitySelectedCount").textContent=grid.querySelectorAll("[data-worker-date]:checked").length+" dates selected";
+}
+function renderWorkerAvailabilitySavedList(){
+ const target=$("workerAvailabilitySavedList"),selected=$("workerAvailabilityEmployee").value,month=$("workersOverviewMonth").value,type=$("workerAvailabilityType").value;
+ if(!selected){target.textContent="Select an employee to view saved dates.";return;}
+ if(selected==="*"){target.textContent="All-workers mode: tick only the dates you want to apply to every current roster employee. Existing individual dates are not preselected.";return;}
+ const entry=roster.find(item=>item.identityKey===selected);if(!entry){target.textContent="Select an employee.";return;}
+ const map=type==="OFF"?trackerData?.workerOffDays:trackerData?.workerLeaveDays;
+ const dates=[...new Set(trackerKeysForRosterEntry(entry).flatMap(key=>trackerDateValues(map,key,month)))].sort();
+ target.innerHTML=dates.length?'<strong>Saved '+(type==="OFF"?"OFF":"approved leave")+' dates:</strong> '+dates.map(date=>'<span class="worker-saved-date '+(type==="OFF"?"off":"")+'">'+date.slice(-2)+' <button type="button" title="Remove date" aria-label="Remove '+date+'" data-remove-worker-date="'+esc(entry.identityKey)+'|'+type+'|'+date+'">×</button></span>').join(""):'No dates recorded for this employee and record type in the selected month.';
+}
+function renderWorkerCapacityEditor(){
+ const root=$("workerCapacityEditor");if(!root||!trackerData)return;
+ root.innerHTML=roster.map(entry=>{
+  const keys=trackerActiveKeysForRosterEntry(entry),labels=(entry.jobCategories||[]).map(categoryLabel).join(" · ");
+  return keys.map(key=>{
+   const value=trackerData.workerCapacities?.[key];
+   return '<div class="worker-capacity-row"><div class="worker-capacity-label">'+esc(entry.rosterName)+' · '+esc(key.split("|")[0])+'<small style="display:block;color:var(--muted);font-weight:400">'+esc(labels)+'</small></div><input type="number" min="1" step="1" inputmode="numeric" placeholder="Not set" aria-label="Capacity for '+esc(entry.rosterName)+' '+esc(key.split("|")[0])+'" data-capacity-value="'+esc(key)+'" value="'+(Number.isInteger(value)&&value>0?value:"")+'"><button type="button" data-save-capacity="'+esc(key)+'">Save</button></div>';
+  }).join("");
+ }).join("")||'<span class="hint">No workers found.</span>';
+}
 function renderWorkersOverview(){
  const monthInput=$("workersOverviewMonth"),body=$("workersOverviewBody");
  if(!monthInput||!body||!trackerData)return;
  const month=monthInput.value;
  if(!/^\d{4}-\d{2}$/.test(month)){body.innerHTML='<tr><td colspan="5">Choose a month.</td></tr>';return;}
+ const employeeSelect=$("workerAvailabilityEmployee"),currentEmployee=employeeSelect.value;
+ employeeSelect.innerHTML='<option value="">Select employee</option><option value="*">All workers</option>'+roster.map(entry=>'<option value="'+esc(entry.identityKey)+'">'+esc(entry.rosterName)+'</option>').join("");
+ if(currentEmployee==="*"||roster.some(entry=>entry.identityKey===currentEmployee))employeeSelect.value=currentEmployee;
  const rows=roster.map(entry=>{
   const keys=trackerKeysForRosterEntry(entry),leave=[...new Set(keys.flatMap(key=>trackerDateValues(trackerData.workerLeaveDays,key,month)))].sort();
   const off=[...new Set(keys.flatMap(key=>trackerDateValues(trackerData.workerOffDays,key,month)))].sort();
-  const unauthorized=[...new Set(monthlyUnauthorized.filter(item=>item.employeeId===entry.employeeId&&item.status!=="Voided"&&String(item.date||"").startsWith(month+"-")).map(item=>item.date))].sort();
-  const capacity=keys.map(key=>({key,value:trackerData.workerCapacities?.[key]})).filter(x=>Number.isInteger(x.value)&&x.value>0);
+  const employeeProfile=profileFor(entry),employeeId=employeeProfile?.employeeId;
+  const unauthorized=[...new Set(workersUnauthorized.filter(item=>employeeId&&item.employeeId===employeeId&&item.status!=="Voided"&&String(item.date||"").startsWith(month+"-")).map(item=>item.date))].sort();
+  const capacity=trackerActiveKeysForRosterEntry(entry).map(key=>({key,value:trackerData.workerCapacities?.[key]})).filter(x=>Number.isInteger(x.value)&&x.value>0);
   const cats=(entry.jobCategories||[]).map(categoryLabel).join(" · ")||"—";
   const dateList=(dates,kind)=>dates.length?'<div class="workers-date-list '+kind+'">'+dates.map(date=>'<span>'+esc(date.slice(-2))+'</span>').join("")+'</div>':'<span class="workers-empty">None recorded</span>';
   const cap=capacity.length?capacity.map(x=>esc(x.key.split("|")[0])+": "+x.value).join("<br>"):'<span class="workers-empty">Not configured</span>';
   return '<tr><td><b>'+esc(entry.rosterName)+'</b><small>'+esc(cats)+'</small></td><td>'+dateList(leave,"leave")+'</td><td>'+dateList(off,"off")+'</td><td>'+dateList(unauthorized,"unauthorized")+'</td><td>'+cap+'</td></tr>';
  }).join("");
  body.innerHTML=rows||'<tr><td colspan="5">No employees found in the Tracker roster.</td></tr>';
+ renderWorkerAvailabilityDateGrid();renderWorkerAvailabilitySavedList();renderWorkerCapacityEditor();
  const totalLeave=roster.reduce((n,e)=>n+new Set(trackerKeysForRosterEntry(e).flatMap(k=>trackerDateValues(trackerData.workerLeaveDays,k,month))).size,0);
  const totalOff=roster.reduce((n,e)=>n+new Set(trackerKeysForRosterEntry(e).flatMap(k=>trackerDateValues(trackerData.workerOffDays,k,month))).size,0);
- status("workersOverviewStatus",roster.length+" roster employees · "+totalLeave+" employee leave-date entries · "+totalOff+" employee OFF-date entries. Read-only preview; original Tracker records are unchanged.","success");
+ status("workersOverviewStatus",roster.length+" roster employees · "+totalLeave+" approved leave-date entries · "+totalOff+" OFF-date entries. Changes are saved to the existing Tracker ownerData with revision checks.","success");
 }
+async function saveWorkerAvailability(){
+ const selected=$("workerAvailabilityEmployee").value,type=$("workerAvailabilityType").value,month=$("workersOverviewMonth").value;
+ const dates=[...$("workerAvailabilityDateGrid").querySelectorAll("[data-worker-date]:checked")].map(input=>input.value);
+ if(!selected){status("workersOverviewStatus","Select an employee or All workers before saving.","error");return;}
+ if(!dates.length){status("workersOverviewStatus","Select at least one date on the calendar.","error");return;}
+ const keys=availabilityKeysForSelection();
+ if(!keys.length){status("workersOverviewStatus","No matching Tracker worker keys were found.","error");return;}
+ $("saveWorkerAvailabilityBtn").disabled=true;
+ try{
+  const latest=await ownerDataRepository.read();
+  const patch=WorkerAvailabilityModel.applyDates(latest.data.workerLeaveDays,latest.data.workerOffDays,keys,dates,type);
+  const result=await ownerDataRepository.update(patch,latest.revision);
+  trackerData=result.data;trackerRevision=result.revision;
+  status("workersOverviewStatus",dates.length+" "+(type==="OFF"?"OFF":"approved leave")+" date(s) saved for "+(selected==="*"?"all "+roster.length+" employees":roster.find(x=>x.identityKey===selected)?.rosterName||"the selected employee")+".","success");
+  renderWorkersOverview();
+ }catch(err){
+  if(err.code==="OWNER_DATA_CONFLICT"){status("workersOverviewStatus","Another Tracker session changed worker data. Nothing was overwritten; refreshing the latest records.","error");await loadData();}
+  else status("workersOverviewStatus",err.message||"Could not save worker availability.","error");
+ }finally{$("saveWorkerAvailabilityBtn").disabled=false}
+}
+async function removeWorkerAvailabilityDate(identityKey,type,date){
+ const entry=roster.find(item=>item.identityKey===identityKey);if(!entry)return;
+ try{
+  const latest=await ownerDataRepository.read();
+  const patch=WorkerAvailabilityModel.removeDate(latest.data.workerLeaveDays,latest.data.workerOffDays,trackerKeysForRosterEntry(entry),date,type);
+  const result=await ownerDataRepository.update(patch,latest.revision);
+  trackerData=result.data;trackerRevision=result.revision;status("workersOverviewStatus",type+" date "+date+" removed for "+entry.rosterName+".","success");renderWorkersOverview();
+ }catch(err){
+  if(err.code==="OWNER_DATA_CONFLICT"){status("workersOverviewStatus","Another Tracker session changed worker data. Nothing was overwritten; refreshing the latest records.","error");await loadData();}
+  else status("workersOverviewStatus",err.message||"Could not remove the date.","error");
+ }
+}
+async function saveWorkerCapacity(key){
+ const input=[...$("workerCapacityEditor").querySelectorAll("[data-capacity-value]")].find(item=>item.dataset.capacityValue===key),raw=input?.value.trim(),capacity=Number(raw);
+ if(!raw||!Number.isInteger(capacity)||capacity<1){status("workersOverviewStatus","Enter a whole-number capacity of at least 1.","error");return;}
+ try{
+  const latest=await ownerDataRepository.read();
+  const capacities=WorkerAvailabilityModel.setCapacity(latest.data.workerCapacities,key,capacity);
+  const result=await ownerDataRepository.update({workerCapacities:capacities},latest.revision);
+  trackerData=result.data;trackerRevision=result.revision;status("workersOverviewStatus","Capacity saved for "+key.replace("|"," · ")+".","success");renderWorkersOverview();
+ }catch(err){
+  if(err.code==="OWNER_DATA_CONFLICT"){status("workersOverviewStatus","Another Tracker session changed worker data. Nothing was overwritten; refreshing the latest records.","error");await loadData();}
+  else status("workersOverviewStatus",err.message||"Could not save worker capacity.","error");
+ }
+}
+
 function renderRoster(){
  $("rosterList").innerHTML=roster.map(entry=>{
   const profile=profileFor(entry),photo=profile&&photos[profile.employeeId],cats=(profile?.jobCategories||entry.jobCategories).map(categoryLabel).join(" · ");
@@ -236,15 +372,16 @@ async function loadData(){
  status("pageStatus","Reading the current Tracker roster and employee profiles…");
  const results=await Promise.all([trackerRef.get(),profilesRef.get(),photosRef.get(),qualityRef.orderBy("reportedAt","desc").get(),correctionsRef.get(),jobRecordsRef.get(),delayRef.get()]);
  if(!results[0].exists)throw new Error("The Tracker owner data document was not found.");
- trackerData=results[0].data();roster=EmployeeManagementProfiles.collectRosterEmployees(trackerData.workers||{});
+ trackerData=results[0].data();trackerRevision=OwnerDataRepository.revisionOf(trackerData);roster=EmployeeManagementProfiles.collectRosterEmployees(trackerData.workers||{});
  profiles=results[1].docs.map(d=>({employeeId:d.id,...d.data()}));photos={};
  results[2].docs.forEach(d=>photos[d.id]=d.data());
  qualityIssues=results[3].docs.map(d=>({id:d.id,...d.data()}));
  corrections=results[4].docs.map(d=>({id:d.id,...d.data()}));
  jobRecords=results[5].docs.map(d=>({id:d.id,...d.data()}));
  delayAttributions=results[6].docs.map(d=>({id:d.id,...d.data()}));
+ workersUnauthorizedMonth="";const workersMonthKey=$("workersOverviewMonth")?.value;if(workersMonthKey)await loadWorkersUnauthorizedForMonth(workersMonthKey);
  renderRoster();renderWorkersOverview();renderQualityIssues();renderCorrections();renderJobRecords();renderDelayReviews();
- status("pageStatus",roster.length+" current Tracker employees · "+profiles.length+" saved employee profiles. No Tracker roster or availability data has been changed.","success");
+ status("pageStatus",roster.length+" current Tracker employees · "+profiles.length+" saved employee profiles. Worker availability and capacity edits use the Tracker revision-safe repository.","success");
  renderQualityManagementStatus();
 }
 let settingsDirty=false;
@@ -1142,7 +1279,7 @@ auth.onAuthStateChanged(async current=>{
   await loadData();
   const previous=new Date();previous.setDate(1);previous.setMonth(previous.getMonth()-1);
   const month=previous.getFullYear()+"-"+String(previous.getMonth()+1).padStart(2,"0");
-  $("performanceMonth").value=month;$("settingsEffectiveFrom").value=month;const workersMonth=new Date();$("workersOverviewMonth").value=workersMonth.getFullYear()+"-"+String(workersMonth.getMonth()+1).padStart(2,"0");renderWorkersOverview();
+  $("performanceMonth").value=month;$("settingsEffectiveFrom").value=month;const workersMonth=new Date(),workersMonthKey=workersMonth.getFullYear()+"-"+String(workersMonth.getMonth()+1).padStart(2,"0");$("workersOverviewMonth").value=workersMonthKey;await loadWorkersUnauthorizedForMonth(workersMonthKey);renderWorkersOverview();
   await loadMonthData();
  }catch(err){status("pageStatus",err.message,"error")}
 });
@@ -1192,7 +1329,14 @@ $("qualityManagementList").addEventListener("click",e=>{
  $("publishMonthlyBtn").addEventListener("click",publishMonthlyResults);
  $("addUnauthorizedAbsenceBtn").addEventListener("click",saveUnauthorizedAbsence);
 $("profileForm").addEventListener("submit",saveProfile);
-$("refreshBtn").addEventListener("click",()=>loadData().catch(err=>status("pageStatus",err.message,"error")));$("workersOverviewMonth").addEventListener("change",renderWorkersOverview);
+$("refreshBtn").addEventListener("click",()=>loadData().catch(err=>status("pageStatus",err.message,"error")));$("workersOverviewMonth").addEventListener("change",async()=>{try{await loadWorkersUnauthorizedForMonth($("workersOverviewMonth").value);renderWorkersOverview()}catch(err){status("workersOverviewStatus",err.message||"Could not load unauthorized absence dates.","error")}});
+$("workerAvailabilityEmployee").addEventListener("change",()=>{renderWorkerAvailabilityDateGrid();renderWorkerAvailabilitySavedList()});
+$("workerAvailabilityType").addEventListener("change",()=>{renderWorkerAvailabilityDateGrid();renderWorkerAvailabilitySavedList()});
+$("workerAvailabilityDateGrid").addEventListener("change",event=>{if(event.target.matches("[data-worker-date]"))$("workerAvailabilitySelectedCount").textContent=$("workerAvailabilityDateGrid").querySelectorAll("[data-worker-date]:checked").length+" dates selected"});
+$("saveWorkerAvailabilityBtn").addEventListener("click",()=>saveWorkerAvailability());
+$("workerAvailabilitySavedList").addEventListener("click",event=>{const button=event.target.closest("[data-remove-worker-date]");if(!button)return;const [identityKey,type,date]=button.dataset.removeWorkerDate.split("|");removeWorkerAvailabilityDate(identityKey,type,date)});
+$("workerCapacityEditor").addEventListener("click",event=>{const button=event.target.closest("[data-save-capacity]");if(button)saveWorkerCapacity(button.dataset.saveCapacity)});
+
 $("closeEditorBtn").addEventListener("click",()=>$("editorPanel").classList.add("hidden"));
 $("cancelProfileBtn").addEventListener("click",()=>$("editorPanel").classList.add("hidden"));
 })();
