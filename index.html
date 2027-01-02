@@ -433,26 +433,29 @@ function updateDurationPreview(){const days=dayDiff($('arrival').value,today()),
  submitBtn.disabled=true;submitBtn.textContent='Converting…';
  const bookingRef=fbDb.collection('frontOfficeBookings').doc(bookingId),lockRef=fbDb.collection('frontOfficeSystem').doc('bookingLock'),updatedAt=new Date().toISOString();
  try{
-  let committedVehicles=[],committedMakes=[];
+  let committedVehicles=[],committedMakes=[],committedRevision=ownerDataRevision;
   lastCloudWrite=updatedAt;
   await fbDb.runTransaction(async tx=>{
    const trackerSnap=await tx.get(trackerDoc),bookingSnap=await tx.get(bookingRef),lockSnap=await tx.get(lockRef);
    if(!trackerSnap.exists)throw new Error('The Main Bodyshop Tracker cloud record is unavailable.');
    if(!bookingSnap.exists)throw new Error('This booking no longer exists. Refresh Options and try again.');
-   const fresh=trackerSnap.data()||{},freshVehicles=Array.isArray(fresh.vehicles)?fresh.vehicles:[];
+   const fresh=trackerSnap.data()||{},freshRevision=OwnerDataRepository.revisionOf(fresh),freshVehicles=Array.isArray(fresh.vehicles)?fresh.vehicles:[];
+   if(freshRevision!==ownerDataRevision){const conflict=new Error('Tracker data changed in another session. Refresh the page before converting this booking.');conflict.code='OWNER_DATA_CONFLICT';throw conflict;}
    if(freshVehicles.some(x=>String(x.jobcard||'').toUpperCase()===v.jobcard.toUpperCase()))throw new Error('This job-card number is already used by another vehicle.');
    committedVehicles=[v,...freshVehicles.filter(x=>x.id!==v.id)];
    committedMakes=[...new Set([...(Array.isArray(fresh.makes)?fresh.makes:makes),...(v.make?[v.make]:[])])];
+   committedRevision=freshRevision+1;
    const version=Number(lockSnap.exists?lockSnap.data().version:0);
-   tx.set(trackerDoc,{...fresh,vehicles:committedVehicles,makes:committedMakes,updatedAt});
+   tx.set(trackerDoc,{...fresh,vehicles:committedVehicles,makes:committedMakes,ownerDataRevision:committedRevision,updatedAt});
    tx.set(lockRef,{version:version+1,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:fbAuth.currentUser?.uid||'owner'},{merge:true});
    tx.delete(bookingRef);
   });
+  ownerDataRevision=committedRevision;
   vehicles=committedVehicles;makes=committedMakes;bookedConversionId='';
   localStorage.setItem('bodyshopTrackerDataV3',JSON.stringify({vehicles,workers,makes,workerLeaveDays,workerOffDays,workerCapacities}));
   refreshMakes(v.make);render();if(typeof workerCalendarRender==='function')workerCalendarRender();showView('vehicles');
   toast('Booking converted to an ongoing vehicle. Calendars updated.');
- }catch(err){lastCloudWrite='';alert('Vehicle was not converted. The booking has been kept.\n\n'+err.message)}
+ }catch(err){lastCloudWrite='';if(err&&err.code==='OWNER_DATA_CONFLICT'){cloudWriteBlocked=true;setCloudStatus('Save paused: Tracker data changed in another session. Refresh this page before making further cloud changes.')}alert('Vehicle was not converted. The booking has been kept.\n\n'+err.message)}
  finally{submitBtn.disabled=false;submitBtn.textContent=bookedConversionId?'Save as ongoing vehicle':'Save vehicle'}
  return;
 }
