@@ -37,6 +37,7 @@ test("profile validation requires unique company employee number and explicit wa
     experienceBaseYears: 4,
     experienceReferenceDate: "2022-01-01",
     wallVisibility: true,
+    animationUrl: "/employee-media/employee-104.mp4",
     identityKeys: ["detailer|Sathya"]
   };
   assert.equal(profiles.validateProfile(profile, []).valid, true);
@@ -59,11 +60,13 @@ test("profile record keeps permanent ID and only approved profile fields", () =>
     experienceReferenceDate: "2022-01-01",
     photoUrl: "",
     wallVisibility: false,
+    animationUrl: "/employee-media/sathya-gold.mp4",
     identityKeys: ["detailer|Sathya"]
   }, "employee-permanent-1", "2027-01-01T00:00:00.000Z");
   assert.equal(record.employeeId, "employee-permanent-1");
   assert.equal(record.wallVisibility, false);
-  assert.equal(record.photoDocumentId, null);\n  assert.equal(record.animationUrl, "/employee-media/sathya-gold.mp4");
+  assert.equal(record.photoDocumentId, null);
+  assert.equal(record.animationUrl, "/employee-media/sathya-gold.mp4");\n  assert.equal(record.animationUrl, "/employee-media/sathya-gold.mp4");
   assert.equal("dateOfBirth" in record, false);
   assert.equal("employmentStatus" in record, false);
 });
