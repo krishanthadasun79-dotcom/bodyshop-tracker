@@ -291,16 +291,16 @@ service cloud.firestore {
             && request.resource.data.sourceRecordId == resource.data.sourceRecordId
             && request.resource.data.approvedEmployeeIds is list
             && request.resource.data.approvedEmployeeIds.size()
-              == (resource.data.approvedEmployeeIds is list
+              == ("approvedEmployeeIds" in resource.data && resource.data.approvedEmployeeIds is list
                 ? resource.data.approvedEmployeeIds.size() + 1 : 1)
             && request.resource.data.approvedEmployeeIds.hasAll(
-              resource.data.approvedEmployeeIds is list
-                ? resource.data.approvedEmployeeIds : []
+              ("approvedEmployeeIds" in resource.data && resource.data.approvedEmployeeIds is list
+                ? resource.data.approvedEmployeeIds : [])
             )
             && request.resource.data.approvedEmployeeIds.hasOnly(resource.data.employeeIds)
             && request.resource.data.revisedPerformanceIds is list
             && request.resource.data.revisedPerformanceIds.size()
-              == (resource.data.revisedPerformanceIds is list
+              == ("revisedPerformanceIds" in resource.data && resource.data.revisedPerformanceIds is list
                 ? resource.data.revisedPerformanceIds.size() + 1 : 1)
             && request.resource.data.awardReviewRequired == true
             && request.resource.data.reviewedBy == request.auth.uid
