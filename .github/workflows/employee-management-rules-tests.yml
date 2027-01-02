@@ -40,5 +40,29 @@ jobs:
           java-version: "21"
       - name: Install rules-test dependencies
         run: npm install --prefix employee-management/rules-tests
+      - name: Report dependency audit findings
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          npm audit --json --prefix employee-management/rules-tests > "$RUNNER_TEMP/rules-test-npm-audit.json" || true
+          node - "$RUNNER_TEMP/rules-test-npm-audit.json" <<'NODE'
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const summary = report.metadata && report.metadata.vulnerabilities;
+          const lines = ["### Rules-test dependency audit", ""];
+          if (!summary) {
+            lines.push("npm audit did not return a vulnerability summary. Inspect the audit step output.");
+          } else {
+            lines.push(`Total: **${summary.total}** — ${summary.critical} critical, ${summary.high} high, ${summary.moderate} moderate, ${summary.low} low.`, "");
+            lines.push("| Package | Severity | Dependency | Affected range | Fix available |", "|---|---|---|---|---|");
+            for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+              const fix = item.fixAvailable === true ? "Yes" : item.fixAvailable === false ? "No" : item.fixAvailable ? "Yes (breaking/major)" : "Not reported";
+          const clean = value => String(value ?? "—").replaceAll("|", "/");
+              lines.push(`|${clean(name)}|${clean(item.severity)}|${item.isDirect ? "Direct" : "Transitive"}|${clean(item.range)}|${clean(fix)}|`);
+            }
+          }
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          NODE
       - name: Run Firestore Emulator security tests
         run: npm run test:emulator --prefix employee-management/rules-tests
