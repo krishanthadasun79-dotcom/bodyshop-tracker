@@ -49,6 +49,25 @@ test("Front Desk can read quality issues but cannot read employee profiles", asy
   await assertFails(getDoc(doc(db, "employeeProfiles", "employee-1")));
 });
 
+test("all five existing Front Desk accounts receive the same restricted Employee Management access", async () => {
+  const frontDeskUids = [
+    "ICBo0Yowmkghb28ZkKUiSgFlpZl1",
+    "zl8nrHOnDpWJf0FJcHW67jZK3ax1",
+    "0dvgXu6g4qSncyYGlfbBWz0z7ut1",
+    "OCvlNsZm1nXoXwVqmkntsjVcZDv2",
+    "5AKQnZQcTAZsJ7HX0rkctDs0Er82"
+  ];
+
+  for (const uid of frontDeskUids) {
+    const db = testEnv.authenticatedContext(uid).firestore();
+    await assertSucceeds(getDoc(doc(db, "employeeQualityIssues", "issue-1")));
+    await assertFails(getDoc(doc(db, "employeeProfiles", "employee-1")));
+    await assertFails(getDoc(doc(db, "employeeMonthlyPerformance", "employee-1_2027-01")));
+    await assertFails(getDoc(doc(db, "employeeAuditLogs", "audit-1")));
+    await assertFails(getDoc(doc(db, "privateTracker", "ownerData")));
+  }
+});
+
 test("Front Desk cannot write monthly performance records", async () => {
   const db = testEnv.authenticatedContext(frontDeskUid).firestore();
 
