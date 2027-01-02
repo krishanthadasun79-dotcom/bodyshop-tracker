@@ -32,7 +32,7 @@ The calculation and profile model do not require third-party packages.
 
 ## Not yet enabled in production
 
-The new Firestore collections and rules are only represented in the development branch. No live collection or production rule has been created or changed. The page will not save profiles until the additive rules are reviewed and deployed.
+The additive Employee Management collections and security rules are now committed in the repository `main` branch. The Firestore Emulator security-test workflow passed after the integration was merged, including owner profile access, employee-number reservation, audit linkage and Front Desk restrictions. This verifies the rules source against the Emulator test suite; it does not prove that the same rules have been deployed to the live Firebase project. The Hosting workflow deploys website files only and does not publish Firestore rules. Before relying on profile saves in production, confirm that the live Firestore rules match the reviewed `main` version and perform a controlled owner-only profile save/read-back test. Do not create or modify live employee records as part of a code-only deployment.
 
 Firebase Hosting delivery is now configured in `.github/workflows/firebase-hosting-main.yml`: the workflow stages `employee-management.html` and its two runtime dependencies (`employee-management/profile-model.js` and `employee-management/engine.js`) into `public/` before deploying. The live Hosting deployment completed successfully after PR #4 was merged. This confirms file delivery, not end-to-end browser or Firestore write functionality.
 
