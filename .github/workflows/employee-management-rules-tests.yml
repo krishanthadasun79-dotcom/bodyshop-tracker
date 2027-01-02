@@ -58,11 +58,11 @@ jobs:
             lines.push("| Package | Severity | Dependency | Affected range | Fix available |", "|---|---|---|---|---|");
             for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
               const fix = item.fixAvailable === true ? "Yes" : item.fixAvailable === false ? "No" : item.fixAvailable ? "Yes (breaking/major)" : "Not reported";
-              const clean = value => String(value ?? "—").replace(/\\|/g, "\\\\|");
+          const clean = value => String(value ?? "—").replaceAll("|", "/");
               lines.push(`|${clean(name)}|${clean(item.severity)}|${item.isDirect ? "Direct" : "Transitive"}|${clean(item.range)}|${clean(fix)}|`);
             }
           }
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\\n") + "\\n");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
           NODE
       - name: Run Firestore Emulator security tests
         run: npm run test:emulator --prefix employee-management/rules-tests
