@@ -9,6 +9,19 @@
 - `DATA_MODEL.md` — proposed Firestore schema and access model.
 - `tests/` — automated calculation and profile-model tests.
 
+## Workers integration status
+
+The Employee Management Workers section is being advanced from read-only preview to controlled owner-only management:
+
+- Approved leave and OFF use the existing `privateTracker/ownerData` maps; no parallel leave/OFF collection is created.
+- The calendar supports one employee or all current employees, selected dates, and removal of saved dates.
+- Booking capacity is edited per active Tracker role key, so employees with multiple categories retain separate category capacities.
+- Every write reads the latest ownerData revision and commits through `OwnerDataRepository`. A concurrent Tracker edit causes a conflict and refresh instead of a stale overwrite.
+- Unauthorized absenteeism remains in `employeeUnauthorizedLeave`; it is shown separately and never changes Tracker leave/OFF or booking availability.
+- The old Tracker Workers tab remains available during owner-account verification.
+
+The implementation is in PR #25. Automated unit and inline-script syntax tests are included. Live owner-account verification is still required after deployment; no production Firestore rules or records are changed by this code PR.
+
 ## Test locally
 
 From the repository root, with Node.js installed:
