@@ -102,7 +102,7 @@
     return baseYears + Math.max(0, anniversaries);
   }
 
-  function validateProfile(profile, existingProfiles) {
+  function validAnimationPath(value) {\n    const path = clean(value);\n    return !path || /^\\/employee-media\\/[A-Za-z0-9][A-Za-z0-9._-]*\\.mp4$/i.test(path);\n  }\n\n  function validateProfile(profile, existingProfiles) {
     const errors = [];
     const data = profile || {};
     const employeeNumber = clean(data.employeeNumber);
@@ -124,7 +124,7 @@
     if (!validISODate(data.experienceReferenceDate)) {
       errors.push("Experience reference date must be a valid YYYY-MM-DD date.");
     }
-    if (data.wallVisibility !== true && data.wallVisibility !== false) {
+    if (!validAnimationPath(data.animationUrl)) {\n      errors.push("Award animation must be a site-hosted MP4 path under /employee-media/.");\n    }\n    if (data.wallVisibility !== true && data.wallVisibility !== false) {
       errors.push("Wall visibility must be explicitly enabled or disabled.");
     }
     if (data.identityKeys != null && (!Array.isArray(data.identityKeys) ||
@@ -151,7 +151,7 @@
       jobCategories: Array.from(new Set(Array.isArray(data.jobCategories) ? data.jobCategories : [])),
       experienceBaseYears: data.experienceBaseYears,
       experienceReferenceDate: data.experienceReferenceDate,
-      photoDocumentId: clean(data.photoDocumentId) || null,
+      photoDocumentId: clean(data.photoDocumentId) || null,\n      animationUrl: clean(data.animationUrl) || null,
       wallVisibility: data.wallVisibility === true,
       identityKeys: Array.from(new Set(Array.isArray(data.identityKeys) ? data.identityKeys : [])),
       createdAt: clean(data.createdAt) || nowISO,
@@ -171,7 +171,7 @@
     employeeNumberDocumentId: employeeNumberDocumentId,
     collectRosterEmployees: collectRosterEmployees,
     calculateCompletedExperienceYears: calculateCompletedExperienceYears,
-    validateProfile: validateProfile,
+    validateProfile: validateProfile,\n    validAnimationPath: validAnimationPath,
     makeProfileRecord: makeProfileRecord
   });
 
