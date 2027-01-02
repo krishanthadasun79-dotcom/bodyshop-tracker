@@ -102,7 +102,12 @@
     return baseYears + Math.max(0, anniversaries);
   }
 
-  function validAnimationPath(value) {\n    const path = clean(value);\n    return !path || /^\\/employee-media\\/[A-Za-z0-9][A-Za-z0-9._-]*\\.mp4$/i.test(path);\n  }\n\n  function validateProfile(profile, existingProfiles) {
+  function validAnimationPath(value) {
+    const path = clean(value);
+    return !path || /^\/employee-media\/[A-Za-z0-9][A-Za-z0-9._-]*\.mp4$/i.test(path);
+  }
+
+  function validateProfile(profile, existingProfiles) {
     const errors = [];
     const data = profile || {};
     const employeeNumber = clean(data.employeeNumber);
