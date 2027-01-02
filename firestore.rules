@@ -124,11 +124,14 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.employeeNumber is string
         && request.resource.data.employeeNumberKey is string
-        && existsAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey))
-        && getAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey)).data.employeeId == employeeId
-        && getAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey)).data.employeeNumber == request.resource.data.employeeNumber
-        && (resource.data.employeeNumberKey == request.resource.data.employeeNumberKey
-          || !existsAfter(/databases/$(database)/documents/employeeNumberIndex/$(resource.data.employeeNumberKey)))
+        && (
+          resource.data.employeeNumberKey == request.resource.data.employeeNumberKey
+            ? resource.data.employeeNumber == request.resource.data.employeeNumber
+            : existsAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey))
+              && getAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey)).data.employeeId == employeeId
+              && getAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey)).data.employeeNumber == request.resource.data.employeeNumber
+              && !existsAfter(/databases/$(database)/documents/employeeNumberIndex/$(resource.data.employeeNumberKey))
+        )
         && hasEmployeeAudit("employeeProfiles", employeeId);
       allow delete: if false;
     }
