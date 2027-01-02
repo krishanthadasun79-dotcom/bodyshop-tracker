@@ -174,6 +174,8 @@ button.secondary:hover{background:#f3d7e5}
 <script src="./employee-management/profile-model.js"></script>
 <script src="./employee-management/engine.js"></script>
 <script src="./employee-management/owner-data-repository.js"></script>
+<script src="./employee-management/worker-availability-model.js"></script>
+<script src="./employee-management/owner-data-repository.js"></script>
 <script>
 (function(){
 "use strict";
@@ -274,10 +276,8 @@ async function updateTrackerAvailability(change){
  renderWorkersOverview();
  return result;
 }
-function cloneAvailabilityMap(map){return JSON.parse(JSON.stringify(map&&typeof map==="object"?map:{}))}
-function normaliseWorkerDateList(values){
- return [...new Set((Array.isArray(values)?values:[]).map(item=>typeof item==="string"?item:(item&&typeof item.date==="string"?item.date:"")).filter(date=>/^\\d{4}-\\d{2}-\\d{2}$/.test(date)))].sort();
-}
+function cloneAvailabilityMap(map){return WorkerAvailabilityModel.cloneMap(map)}
+function normaliseWorkerDateList(values){return WorkerAvailabilityModel.normaliseDateList(values)}
 async function saveWorkerAvailability(){
  const selected=$("workerAvailabilityEmployee").value,type=$("workerAvailabilityType").value,month=$("workersOverviewMonth").value;
  const dates=[...$("workerAvailabilityDateGrid").querySelectorAll("[data-worker-date]:checked")].map(input=>input.value);
@@ -287,13 +287,9 @@ async function saveWorkerAvailability(){
  if(!keys.length){status("workersOverviewStatus","No matching Tracker worker keys were found.","error");return;}
  $("saveWorkerAvailabilityBtn").disabled=true;
  try{
-  const latest=await ownerDataRepository.read(),leave=cloneAvailabilityMap(latest.data.workerLeaveDays),off=cloneAvailabilityMap(latest.data.workerOffDays);
-  keys.forEach(key=>{
-   const target=type==="OFF"?off:leave,opposite=type==="OFF"?leave:off;
-   target[key]=[...new Set([...normaliseWorkerDateList(target[key]),...dates])].sort();
-   opposite[key]=normaliseWorkerDateList(opposite[key]).filter(date=>!dates.includes(date));
-  });
-  const result=await ownerDataRepository.update({workerLeaveDays:leave,workerOffDays:off},latest.revision);
+  const latest=await ownerDataRepository.read();
+  const patch=WorkerAvailabilityModel.applyDates(latest.data.workerLeaveDays,latest.data.workerOffDays,keys,dates,type);
+  const result=await ownerDataRepository.update(patch,latest.revision);
   trackerData=result.data;trackerRevision=result.revision;
   status("workersOverviewStatus",dates.length+" "+(type==="OFF"?"OFF":"approved leave")+" date(s) saved for "+(selected==="*"?"all "+roster.length+" employees":roster.find(x=>x.identityKey===selected)?.rosterName||"the selected employee")+".","success");
   renderWorkersOverview();
@@ -305,9 +301,9 @@ async function saveWorkerAvailability(){
 async function removeWorkerAvailabilityDate(identityKey,type,date){
  const entry=roster.find(item=>item.identityKey===identityKey);if(!entry)return;
  try{
-  const latest=await ownerDataRepository.read(),leave=cloneAvailabilityMap(latest.data.workerLeaveDays),off=cloneAvailabilityMap(latest.data.workerOffDays),target=type==="OFF"?off:leave;
-  trackerKeysForRosterEntry(entry).forEach(key=>{target[key]=normaliseWorkerDateList(target[key]).filter(value=>value!==date)});
-  const result=await ownerDataRepository.update({workerLeaveDays:leave,workerOffDays:off},latest.revision);
+  const latest=await ownerDataRepository.read();
+  const patch=WorkerAvailabilityModel.removeDate(latest.data.workerLeaveDays,latest.data.workerOffDays,trackerKeysForRosterEntry(entry),date,type);
+  const result=await ownerDataRepository.update(patch,latest.revision);
   trackerData=result.data;trackerRevision=result.revision;status("workersOverviewStatus",type+" date "+date+" removed for "+entry.rosterName+".","success");renderWorkersOverview();
  }catch(err){
   if(err.code==="OWNER_DATA_CONFLICT"){status("workersOverviewStatus","Another Tracker session changed worker data. Nothing was overwritten; refreshing the latest records.","error");await loadData();}
@@ -315,11 +311,11 @@ async function removeWorkerAvailabilityDate(identityKey,type,date){
  }
 }
 async function saveWorkerCapacity(key){
- const input=$("workerCapacityEditor").querySelector('[data-capacity-value="'+CSS.escape(key)+'"]'),raw=input?.value.trim(),capacity=Number(raw);
+ const input=[...$("workerCapacityEditor").querySelectorAll("[data-capacity-value]")].find(item=>item.dataset.capacityValue===key),raw=input?.value.trim(),capacity=Number(raw);
  if(!raw||!Number.isInteger(capacity)||capacity<1){status("workersOverviewStatus","Enter a whole-number capacity of at least 1.","error");return;}
  try{
-  const latest=await ownerDataRepository.read(),capacities=cloneAvailabilityMap(latest.data.workerCapacities);
-  capacities[key]=capacity;
+  const latest=await ownerDataRepository.read();
+  const capacities=WorkerAvailabilityModel.setCapacity(latest.data.workerCapacities,key,capacity);
   const result=await ownerDataRepository.update({workerCapacities:capacities},latest.revision);
   trackerData=result.data;trackerRevision=result.revision;status("workersOverviewStatus","Capacity saved for "+key.replace("|"," · ")+".","success");renderWorkersOverview();
  }catch(err){
