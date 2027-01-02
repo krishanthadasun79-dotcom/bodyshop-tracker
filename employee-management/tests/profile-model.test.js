@@ -66,7 +66,7 @@ test("profile record keeps permanent ID and only approved profile fields", () =>
   assert.equal(record.employeeId, "employee-permanent-1");
   assert.equal(record.wallVisibility, false);
   assert.equal(record.photoDocumentId, null);
-  assert.equal(record.animationUrl, "/employee-media/sathya-gold.mp4");\n  assert.equal(record.animationUrl, "/employee-media/sathya-gold.mp4");
+  assert.equal(record.animationUrl, "/employee-media/sathya-gold.mp4");
   assert.equal("dateOfBirth" in record, false);
   assert.equal("employmentStatus" in record, false);
 });
