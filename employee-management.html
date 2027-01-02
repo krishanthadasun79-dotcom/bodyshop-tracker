@@ -206,11 +206,14 @@ function trackerKeysForRosterEntry(entry){
  if(name==="vinodhan")keys.push("detailer|Vinodha");
  return [...new Set(keys)];
 }
+function trackerActiveKeysForRosterEntry(entry){
+ return [...new Set(entry.identityKeys||[])];
+}
 function availabilityKeysForSelection(){
  const selected=$("workerAvailabilityEmployee")?.value||"";
- if(selected==="*")return [...new Set(roster.flatMap(entry=>trackerKeysForRosterEntry(entry)))];
+ if(selected==="*")return [...new Set(roster.flatMap(entry=>trackerActiveKeysForRosterEntry(entry)))];
  const entry=roster.find(item=>item.identityKey===selected);
- return entry?trackerKeysForRosterEntry(entry):[];
+ return entry?trackerActiveKeysForRosterEntry(entry):[];
 }
 function renderWorkerAvailabilityDateGrid(){
  const grid=$("workerAvailabilityDateGrid"),month=$("workersOverviewMonth").value;
@@ -238,7 +241,7 @@ function renderWorkerAvailabilitySavedList(){
 function renderWorkerCapacityEditor(){
  const root=$("workerCapacityEditor");if(!root||!trackerData)return;
  root.innerHTML=roster.map(entry=>{
-  const keys=trackerKeysForRosterEntry(entry),labels=(entry.jobCategories||[]).map(categoryLabel).join(" · ");
+  const keys=trackerActiveKeysForRosterEntry(entry),labels=(entry.jobCategories||[]).map(categoryLabel).join(" · ");
   return keys.map(key=>{
    const value=trackerData.workerCapacities?.[key];
    return '<div class="worker-capacity-row"><div class="worker-capacity-label">'+esc(entry.rosterName)+' · '+esc(key.split("|")[0])+'<small style="display:block;color:var(--muted);font-weight:400">'+esc(labels)+'</small></div><input type="number" min="1" step="1" inputmode="numeric" placeholder="Not set" aria-label="Capacity for '+esc(entry.rosterName)+' '+esc(key.split("|")[0])+'" data-capacity-value="'+esc(key)+'" value="'+(Number.isInteger(value)&&value>0?value:"")+'"><button type="button" data-save-capacity="'+esc(key)+'">Save</button></div>';
@@ -258,7 +261,7 @@ function renderWorkersOverview(){
   const off=[...new Set(keys.flatMap(key=>trackerDateValues(trackerData.workerOffDays,key,month)))].sort();
   const employeeProfile=profileFor(entry),employeeId=employeeProfile?.employeeId;
   const unauthorized=[...new Set(monthlyUnauthorized.filter(item=>employeeId&&item.employeeId===employeeId&&item.status!=="Voided"&&String(item.date||"").startsWith(month+"-")).map(item=>item.date))].sort();
-  const capacity=keys.map(key=>({key,value:trackerData.workerCapacities?.[key]})).filter(x=>Number.isInteger(x.value)&&x.value>0);
+  const capacity=trackerActiveKeysForRosterEntry(entry).map(key=>({key,value:trackerData.workerCapacities?.[key]})).filter(x=>Number.isInteger(x.value)&&x.value>0);
   const cats=(entry.jobCategories||[]).map(categoryLabel).join(" · ")||"—";
   const dateList=(dates,kind)=>dates.length?'<div class="workers-date-list '+kind+'">'+dates.map(date=>'<span>'+esc(date.slice(-2))+'</span>').join("")+'</div>':'<span class="workers-empty">None recorded</span>';
   const cap=capacity.length?capacity.map(x=>esc(x.key.split("|")[0])+": "+x.value).join("<br>"):'<span class="workers-empty">Not configured</span>';
