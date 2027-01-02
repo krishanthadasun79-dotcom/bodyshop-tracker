@@ -63,7 +63,9 @@ jobs:
               lines.push(`|${clean(name)}|${clean(item.severity)}|${item.isDirect ? "Direct" : "Transitive"}|${clean(item.range)}|${clean(fix)}|`);
             }
           }
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          const auditSummary = lines.join("\n");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, auditSummary + "\n");
+          console.log(auditSummary);
           NODE
       - name: Run Firestore Emulator security tests
         run: npm run test:emulator --prefix employee-management/rules-tests
