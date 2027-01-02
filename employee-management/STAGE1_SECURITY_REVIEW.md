@@ -111,3 +111,14 @@ The Front Office workflow separately deploys the `frontoffice` Hosting target fr
 ### PR scope note
 
 The open PR #3 targets `main` from `employee-management-development`. At the latest comparison it is 109 commits ahead and 0 behind, with the feature branch's changes represented in the PR. This is recorded for review context only; the PR remains unmerged.
+
+### Calculation test coverage added
+
+Added `employee-management/tests/labour-metrics.test.js` to cover:
+- Efficiency boundaries at 50%, 75% and 100%.
+- Utilisation boundaries at 50% and 85%.
+- Productivity boundaries at 50%, 75% and 100%.
+- Proof that Available Hours does not replace Actual Hours Worked or Hours Attended as a denominator.
+- Incomplete results when actual or attended hours are zero.
+
+Added `.github/workflows/employee-management-tests.yml`, a Node 20 GitHub Actions workflow that runs the repository's built-in Node test suite on development-branch pushes and relevant pull-request changes. The workflow has not yet produced a run result for the latest commit, so these tests are **added but not yet reported as passed**. Firestore Emulator security tests remain a separate requirement; this workflow does not claim to test Firestore rules.
