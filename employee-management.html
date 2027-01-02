@@ -1,0 +1,1128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10243b">
+<title>Employee Management · Bodyshop Tracker</title>
+<style>
+:root{--navy:#10243b;--pink:#b51f65;--bg:#f3f6fa;--ink:#172536;--muted:#66758a;--line:#dce4ed;--green:#e7f5ec;--red:#fff0f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--navy);color:#fff;padding:14px max(14px,calc((100vw - 1080px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+header strong{font-size:17px;letter-spacing:.2px}header small{display:block;color:#cbd6e2;font-size:11px}header a{color:#fff;text-decoration:none;border:1px solid #718196;border-radius:8px;padding:7px 10px;font-size:12px}
+main{max-width:1080px;margin:18px auto;padding:0 14px 32px}.panel{background:#fff;border:1px solid var(--line);border-radius:13px;padding:15px;margin-bottom:13px;box-shadow:0 2px 9px #10243b0a}
+h2{font-size:17px;margin:0 0 8px;color:var(--navy)}p{margin-top:0}.hint{color:var(--muted);font-size:12px}.status{padding:9px 11px;border-radius:8px;background:#edf3f8;color:#40536a;font-size:12px;margin:10px 0}.status.error{background:var(--red);color:#8b2635}.status.success{background:var(--green);color:#24643b}
+.auth{max-width:420px;margin:10vh auto}.auth label,.field label{display:block;font-size:12px;font-weight:700;margin:9px 0 4px}
+input,select{width:100%;min-height:39px;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font:inherit;background:#fff;color:var(--ink)}
+button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:750;padding:9px 13px;cursor:pointer}button.secondary{background:#e8edf3;color:#304257}button:disabled{opacity:.55;cursor:wait}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:9px;margin-top:12px}
+.person{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;align-items:center;gap:10px;min-width:0}.avatar{width:48px;height:48px;border-radius:9px;background:#e8edf3;object-fit:cover;flex:none;display:grid;place-items:center;color:#52657a;font-weight:800}
+.person-info{min-width:0;flex:1}.person-info strong{display:block;overflow-wrap:anywhere}.person-info small{display:block;color:var(--muted);font-size:11px}.person button{padding:7px 9px;font-size:11px;flex:none}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.full{grid-column:1/-1}.checks{display:flex;gap:8px;flex-wrap:wrap;margin-top:5px}
+.check{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12px}.check input{width:16px;min-height:16px;margin:0;accent-color:var(--pink)}
+.preview{display:flex;align-items:center;gap:12px;margin-top:8px}.preview img{width:74px;height:74px;object-fit:cover;border-radius:10px;background:#e8edf3}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.hidden{display:none!important}
+@media(max-width:600px){main{margin:10px auto;padding:0 10px 24px}.grid{grid-template-columns:1fr}.full{grid-column:auto}header{padding:12px}header strong{font-size:15px}}
+.field textarea{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:9px 10px;font:inherit;background:#fff;color:var(--ink);resize:vertical}.quality-employee-row{display:grid;grid-template-columns:minmax(130px,1fr) minmax(130px,1fr);gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:7px 9px}.quality-employee-row label{display:flex;align-items:center;gap:7px;font-size:12px}.quality-employee-row input{width:16px;min-height:16px;margin:0}.quality-employee-row select{min-height:32px;font-size:11px}.table-wrap th,.table-wrap td{border-bottom:1px solid var(--line);padding:8px 7px;text-align:left;vertical-align:middle;font-size:11px}.table-wrap th{background:#f6f8fb;color:#40536a;position:sticky;top:0}.table-wrap input,.table-wrap select{min-width:90px;min-height:34px;font-size:12px}.table-wrap td small{display:block;color:var(--muted);font-size:10px}</style>
+</head>
+<body>
+<header><div><strong>WORKSHOP EMPLOYEE MANAGEMENT</strong><small>Employee profiles · Management access only</small></div><a href="./index.html">Back to Tracker</a></header>
+<main>
+<section id="loginPanel" class="panel auth">
+<h2>Management sign in</h2><p class="hint">Use the existing Bodyshop Tracker owner account.</p>
+<form id="loginForm"><label for="email">Owner email</label><input id="email" type="email" value="krishanthadasun79@gmail.com" readonly><label for="password">Password</label><input id="password" type="password" required autocomplete="current-password"><div class="actions"><button id="loginBtn" type="submit">Sign in</button></div></form>
+<div id="loginStatus" class="status hidden"></div></section>
+<section id="appPanel" class="hidden">
+<div class="panel"><div class="toolbar"><div><h2>Employee directory</h2><p class="hint">Profiles are linked to the existing Tracker roster. One person can have multiple job categories.</p></div><button id="refreshBtn" class="secondary" type="button">Refresh</button></div>
+<div id="pageStatus" class="status">Loading the current Tracker roster…</div><div id="rosterList" class="roster"></div></div>
+<div class="panel"><h2>Quality issue verification</h2><p class="hint">Review reports submitted by Front Office. Customer concerns remain unscored until you verify responsibility and employee attribution.</p><div id="qualityManagementStatus" class="status">Loading quality issues…</div><div id="qualityManagementList" class="roster"></div></div>
+<div class="panel"><h2>Approved-month score corrections</h2><p class="hint">A verified issue from an already Approved or Published month is held here. The original approved score is not changed. Correction approval will be enabled with the monthly performance revision workflow.</p><div id="scoreCorrectionList" class="roster"></div></div>
+<section id="correctionReviewEditor" class="panel hidden">
+<div class="toolbar"><div><h2>Review approved-month score correction</h2><p id="correctionReviewContext" class="hint"></p></div><button id="correctionReviewClose" class="secondary" type="button">Close</button></div>
+<p id="correctionProgress" class="hint"></p>
+<div class="field"><label for="correctionReviewRemarks">Management approval / rejection remarks *</label><textarea id="correctionReviewRemarks" rows="3"></textarea></div>
+<div id="correctionReviewStatus" class="status hidden"></div>
+<div class="actions"><button id="approveCorrectionStepBtn" type="button">Approve next employee and recalculate</button><button id="rejectCorrectionBtn" type="button" class="secondary">Reject correction</button><button id="cancelCorrectionReviewBtn" type="button" class="secondary">Cancel</button></div>
+</section>
+<div class="panel"><div class="toolbar"><div><h2>Delivered job register</h2><p class="hint">Create immutable job snapshots from vehicles marked Delivered in the Tracker. Existing snapshots are never overwritten by a sync.</p></div><button id="syncDeliveredJobsBtn" type="button">Sync delivered jobs</button></div><div id="jobSyncStatus" class="status">No sync has been run yet.</div><div id="jobRegisterList" class="roster"></div></div>
+<div class="panel"><h2>Delivery delay review</h2><p class="hint">Review every late delivered job. External-only delays remain in the denominator but receive zero employee responsibility weight.</p><div id="delayReviewList" class="roster"></div></div>
+<section id="delayReviewEditor" class="panel hidden">
+<div class="toolbar"><div><h2>Review delivery delay</h2><p id="delayReviewContext" class="hint"></p></div><button id="delayReviewClose" class="secondary" type="button">Close</button></div>
+<div class="grid"><div class="field"><label for="delayClassification">Delay classification *</label><select id="delayClassification"><option value="employee-related">Employee-related · 100%</option><option value="mixed">Mixed employee / external · 50%</option><option value="external-only">External-only · 0%</option></select></div>
+<div class="field full"><label>Responsible employee(s)</label><div id="delayEmployeePicker" class="checks"></div><small id="delayExternalHint" class="hint">Select each employee responsible. Every selected employee receives the full weight.</small></div>
+<div class="field full"><label for="delayManagementRemarks">Management reason / remarks *</label><textarea id="delayManagementRemarks" rows="3"></textarea></div></div>
+<div id="delayReviewStatus" class="status hidden"></div><div class="actions"><button id="saveDelayReviewBtn" type="button">Save delay assessment</button><button id="cancelDelayReviewBtn" class="secondary" type="button">Cancel</button></div>
+</section>
+<div class="panel">
+<div class="toolbar"><div><h2>Monthly performance</h2><p class="hint">Enter hours and attendance inputs. KPIs and the 100-point score are calculated from the agreed rules.</p></div><div class="field"><label for="performanceMonth">Performance month</label><input id="performanceMonth" type="month"></div></div>
+<div id="monthlyStatus" class="status">Select a month to load performance inputs.</div>
+<div class="panel" style="background:#f8fafc">
+<h3>Management scoring settings</h3><p class="hint">Changes create a new effective-dated settings version. Earlier approved months keep their original settings snapshot.</p>
+<div class="grid">
+<div class="field"><label for="standardDailyHours">Standard daily hours</label><input id="standardDailyHours" type="number" min="0.25" step="0.25" value="8"></div>
+<div class="field"><label for="settingsEffectiveFrom">Effective from month</label><input id="settingsEffectiveFrom" type="month"></div>
+<div class="field"><label for="weightHoursSold">Hours Sold weight</label><input id="weightHoursSold" type="number" min="0" step="0.5" value="20"></div>
+<div class="field"><label for="weightEfficiency">Efficiency weight</label><input id="weightEfficiency" type="number" min="0" step="0.5" value="10"></div>
+<div class="field"><label for="weightUtilisation">Utilisation weight</label><input id="weightUtilisation" type="number" min="0" step="0.5" value="10"></div>
+<div class="field"><label for="weightProductivity">Productivity weight</label><input id="weightProductivity" type="number" min="0" step="0.5" value="10"></div>
+<div class="field"><label for="weightAttendance">Attendance weight</label><input id="weightAttendance" type="number" min="0" step="0.5" value="10"></div>
+<div class="field"><label for="weightOnTime">On-time completion weight</label><input id="weightOnTime" type="number" min="0" step="0.5" value="20"></div>
+<div class="field"><label for="weightQuality">Quality of work weight</label><input id="weightQuality" type="number" min="0" step="0.5" value="20"></div>
+</div><div id="weightsTotal" class="hint">Total weight: 100 / 100</div><button id="saveSettingsBtn" type="button" class="secondary">Save new scoring settings</button>
+</div>
+<div class="panel" style="background:#f8fafc">
+<h3>Unauthorized absence register</h3><p class="hint">Record an unauthorized absence date here. It is automatically included in attendance calculations for the selected month. Approved months require a separate score-correction approval.</p>
+<div class="grid">
+<div class="field"><label for="absenceEmployee">Employee *</label><select id="absenceEmployee"></select></div>
+<div class="field"><label for="absenceDate">Absence date *</label><input id="absenceDate" type="date"></div>
+<div class="field full"><label for="absenceReason">Reason / management note *</label><input id="absenceReason" maxlength="300" placeholder="Record the reason or investigation note"></div>
+</div><button id="addUnauthorizedAbsenceBtn" type="button" class="secondary">Record unauthorized absence</button>
+<div id="unauthorizedAbsenceList" class="hint" style="margin-top:8px"></div>
+</div>
+<div class="toolbar"><h3>Employee monthly inputs and calculated results</h3><button id="saveMonthlyInputsBtn" type="button">Save inputs and calculate</button></div>
+<div class="table-wrap" style="overflow-x:auto"><table id="monthlyTable" style="width:100%;border-collapse:collapse;min-width:1000px"><thead><tr><th>Employee</th><th>Hours sold</th><th>Actual hours worked</th><th>Available hours</th><th>Late arrivals</th><th>Attended days</th><th>Hours attended</th><th>Score / 100</th><th>Status</th></tr></thead><tbody id="monthlyTableBody"><tr><td colspan="9">Load a performance month to begin.</td></tr></tbody></table></div>
+<div id="monthlyRanking" class="roster"></div><div class="actions"><button id="approveMonthlyBtn" type="button" disabled>Approve monthly results</button><button id="publishMonthlyBtn" type="button" class="secondary" disabled>Publish to wall</button></div><div id="approvalStatus" class="status hidden"></div>
+</div>
+<section id="qualityReviewEditor" class="panel hidden">
+<div class="toolbar"><div><h2>Review quality issue</h2><p id="qualityReviewContext" class="hint"></p></div><button id="qualityReviewClose" class="secondary" type="button">Close</button></div>
+<div class="grid">
+<div class="field"><label for="qualityPerformanceMonth">Performance month (original delivery month)</label><input id="qualityPerformanceMonth" type="month" readonly></div>
+<div class="field"><label for="qualityResponsibility">Responsibility classification *</label><select id="qualityResponsibility"><option value="employee-related">Employee-related · 100%</option><option value="mixed">Mixed employee / external · 50%</option><option value="external-only">External-only · 0%</option></select></div>
+<div class="field full"><label>Responsible employee(s)</label><div id="qualityEmployeePicker" class="checks"></div><small id="qualityExternalHint" class="hint">External-only issues do not require employee attribution.</small></div>
+<div class="field full"><label for="qualityManagementRemarks">Management verification remarks *</label><textarea id="qualityManagementRemarks" rows="3" placeholder="Record the verification findings and reason for the responsibility decision"></textarea></div>
+</div>
+<div id="qualityReviewStatus" class="status hidden"></div>
+<div class="actions"><button id="verifyQualityBtn" type="button">Verify and save</button><button id="rejectQualityBtn" class="secondary" type="button">Reject issue</button><button id="cancelQualityReviewBtn" class="secondary" type="button">Cancel</button></div>
+</section>
+<section id="editorPanel" class="panel hidden">
+<div class="toolbar"><div><h2 id="editorTitle">Employee profile</h2><p class="hint">Company employee number is entered by management and must be unique.</p></div><button id="closeEditorBtn" class="secondary" type="button">Close</button></div>
+<form id="profileForm"><div class="grid">
+<div class="field"><label for="employeeNumber">Company employee number *</label><input id="employeeNumber" required maxlength="60" autocomplete="off"></div>
+<div class="field"><label for="employeeName">Employee name (from Tracker roster)</label><input id="employeeName" readonly required maxlength="80"></div>
+<div class="field full"><label>Job categories *</label><div id="categoryChecks" class="checks"></div></div>
+<div class="field"><label for="experienceYears">Completed experience years *</label><input id="experienceYears" type="number" min="0" step="1" required></div>
+<div class="field"><label for="experienceDate">Experience reference date *</label><input id="experienceDate" type="date" required><small class="hint">The system adds one completed year on each anniversary of this date.</small></div>
+<div class="field full"><label for="profilePhoto">Employee photo (optional)</label><input id="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp"><div class="preview"><img id="photoPreview" alt="Employee photo preview"><span id="photoHint" class="hint">Photo is resized and compressed before saving. No Firebase Storage upload is used.</span></div></div>
+<div class="field full"><label class="check"><input id="wallVisibility" type="checkbox" checked> Show this employee on the Meet the Team wall</label><small class="hint">Turning this off only hides the profile from Meet the Team. It does not affect scores, awards or history.</small></div>
+</div><div id="formStatus" class="status hidden"></div><div class="actions"><button id="saveProfileBtn" type="submit">Save employee profile</button><button id="cancelProfileBtn" class="secondary" type="button">Cancel</button></div></form>
+</section></section></main>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="./employee-management/profile-model.js"></script>
+<script src="./employee-management/engine.js"></script>
+<script>
+(function(){
+"use strict";
+const OWNER_EMAIL="krishanthadasun79@gmail.com";
+const firebaseConfig={apiKey:"AIzaSyBru-9Tx7JQkxmtHH2xsTh8sqxZU-OFXI8",authDomain:"bodyshop-tracker-eac50.firebaseapp.com",projectId:"bodyshop-tracker-eac50",storageBucket:"bodyshop-tracker-eac50.firebasestorage.app",messagingSenderId:"544192469113",appId:"1:544192469113:web:74aae9e58879d080dadca8",measurementId:"G-7WECPZWDXK"};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore(),trackerRef=db.collection("privateTracker").doc("ownerData");
+const profilesRef=db.collection("employeeProfiles"),numbersRef=db.collection("employeeNumberIndex"),photosRef=db.collection("employeeProfilePhotos"),auditRef=db.collection("employeeAuditLogs"),qualityRef=db.collection("employeeQualityIssues"),cyclesRef=db.collection("employeeMonthlyCycles"),correctionsRef=db.collection("employeeScoreCorrections"),jobRecordsRef=db.collection("employeeJobRecords"),delayRef=db.collection("employeeDelayAttributions"),attendanceRef=db.collection("employeeAttendanceRecords"),performanceRef=db.collection("employeeMonthlyPerformance"),settingsRef=db.collection("employeeScoringSettings"),unauthorizedRef=db.collection("employeeUnauthorizedLeave"),awardsRef=db.collection("employeeAwards");
+const $=id=>document.getElementById(id);
+const esc=value=>String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const categories=EmployeeManagementProfiles.VALID_CATEGORIES;
+let user=null,roster=[],profiles=[],photos={},qualityIssues=[],corrections=[],jobRecords=[],delayAttributions=[],selectedRoster=null,selectedProfile=null,selectedQualityIssue=null,selectedDelayJob=null,selectedCorrection=null,existingPhotoUrl="",photoData=null,trackerData=null,monthlyCycle=null,monthlySettings=null,monthlyAttendance=[],monthlyPerformance=[],monthlyUnauthorized=[],monthlyCalculations=[],monthlyInputsDirty=false;
+function status(id,message,type){const el=$(id);el.textContent=message;el.classList.remove("hidden","error","success");if(type)el.classList.add(type)}
+function clearStatus(id){$(id).classList.add("hidden")}
+function profileFor(entry){const keys=new Set(entry.identityKeys||[]);const matches=profiles.filter(p=>(p.identityKeys||[]).some(k=>keys.has(k)));return matches.length===1?matches[0]:null}
+function categoryLabel(key){return ({technician:"Technician",panelbeater:"Panel beater",painter:"Painter",detailer:"Detailer",tirealignment:"Tire / Wheel alignment"})[key]||key}
+function renderRoster(){
+ $("rosterList").innerHTML=roster.map(entry=>{
+  const profile=profileFor(entry),photo=profile&&photos[profile.employeeId],cats=(profile?.jobCategories||entry.jobCategories).map(categoryLabel).join(" · ");
+  const years=profile?EmployeeManagementProfiles.calculateCompletedExperienceYears(profile.experienceBaseYears,profile.experienceReferenceDate,new Date().toISOString().slice(0,10)):null;
+  const label=profile?"Employee No. "+esc(profile.employeeNumber||"Not entered")+" · "+years+" years experience":"Profile setup needed";
+  const awards=profile?"Latest approved score: "+esc(profile.latestApprovedMonthlyScore??"—")+" · Gold ★ "+Number(profile.cumulativeGoldStars||0)+" · Silver ★ "+Number(profile.cumulativeSilverStars||0):"";
+  const img=photo?.imageDataUrl?'<img class="avatar" src="'+photo.imageDataUrl+'" alt="">':'<div class="avatar">'+esc(entry.rosterName.slice(0,1).toUpperCase())+'</div>';
+  return '<article class="person">'+img+'<div class="person-info"><strong>'+esc(profile?.name||entry.rosterName)+'</strong><small>'+esc(cats)+'</small><small>'+label+'</small><small>'+awards+'</small></div><button type="button" data-person="'+esc(entry.identityKey)+'">'+(profile?"Edit":"Set up")+'</button></article>';
+ }).join("");
+}
+function showEditor(entry,profile){
+ selectedRoster=entry;selectedProfile=profile||null;photoData=null;existingPhotoUrl=profile?.employeeId?photos[profile.employeeId]?.imageDataUrl||"":"";
+ $("editorTitle").textContent=profile?"Edit employee profile":"Set up employee profile";
+ $("employeeNumber").value=profile?.employeeNumber||"";$("employeeName").value=profile?.name||entry.rosterName;
+ $("experienceYears").value=Number.isInteger(profile?.experienceBaseYears)?profile.experienceBaseYears:0;
+ $("experienceDate").value=profile?.experienceReferenceDate||new Date().toISOString().slice(0,10);
+ $("wallVisibility").checked=profile?profile.wallVisibility!==false:true;$("profilePhoto").value="";
+ $("photoPreview").src=existingPhotoUrl||"";$("photoHint").textContent=existingPhotoUrl?"Existing employee photo. Choose a new image to replace it.":"No photo uploaded yet.";
+ $("categoryChecks").innerHTML=categories.map(key=>'<label class="check"><input type="checkbox" name="jobCategory" value="'+key+'" '+((profile?.jobCategories||entry.jobCategories).includes(key)?"checked":"")+'>'+categoryLabel(key)+'</label>').join("");
+ clearStatus("formStatus");$("editorPanel").classList.remove("hidden");$("editorPanel").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function selectedCategories(){return [...document.querySelectorAll('input[name="jobCategory"]:checked')].map(x=>x.value)}
+async function compressPhoto(file){
+ if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type))throw new Error("Choose a JPG, PNG or WebP image.");
+ const bitmap=await createImageBitmap(file),scale=Math.min(1,512/Math.max(bitmap.width,bitmap.height));
+ const width=Math.max(1,Math.round(bitmap.width*scale)),height=Math.max(1,Math.round(bitmap.height*scale));
+ const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,width,height);ctx.drawImage(bitmap,0,0,width,height);bitmap.close();
+ let quality=.82,data=canvas.toDataURL("image/jpeg",quality);
+ while(data.length>600*1024&&quality>.42){quality-=.07;data=canvas.toDataURL("image/jpeg",quality)}
+ if(data.length>650000)throw new Error("This photo is too large after compression. Please choose a smaller image.");
+ return {imageDataUrl:data,mimeType:"image/jpeg",width,height,byteLength:Math.floor((data.split(",")[1]||"").length*.75)};
+}
+$("profilePhoto").addEventListener("change",async()=>{
+ const file=$("profilePhoto").files[0];if(!file){photoData=null;$("photoPreview").src=existingPhotoUrl;return}
+ try{photoData=await compressPhoto(file);$("photoPreview").src=photoData.imageDataUrl;$("photoHint").textContent="Compressed photo ready to save."}
+ catch(err){photoData=null;$("profilePhoto").value="";status("formStatus",err.message,"error")}
+});
+async function loadData(){
+ status("pageStatus","Reading the current Tracker roster and employee profiles…");
+ const results=await Promise.all([trackerRef.get(),profilesRef.get(),photosRef.get(),qualityRef.orderBy("reportedAt","desc").get(),correctionsRef.get(),jobRecordsRef.get(),delayRef.get()]);
+ if(!results[0].exists)throw new Error("The Tracker owner data document was not found.");
+ trackerData=results[0].data();roster=EmployeeManagementProfiles.collectRosterEmployees(trackerData.workers||{});
+ profiles=results[1].docs.map(d=>({employeeId:d.id,...d.data()}));photos={};
+ results[2].docs.forEach(d=>photos[d.id]=d.data());
+ qualityIssues=results[3].docs.map(d=>({id:d.id,...d.data()}));
+ corrections=results[4].docs.map(d=>({id:d.id,...d.data()}));
+ jobRecords=results[5].docs.map(d=>({id:d.id,...d.data()}));
+ delayAttributions=results[6].docs.map(d=>({id:d.id,...d.data()}));
+ renderRoster();renderQualityIssues();renderCorrections();renderJobRecords();renderDelayReviews();
+ status("pageStatus",roster.length+" current Tracker employees · "+profiles.length+" saved employee profiles. No Tracker roster or availability data has been changed.","success");
+ renderQualityManagementStatus();
+}
+let settingsDirty=false;
+function defaultWeights(){return Object.assign({},EmployeeManagementEngine.DEFAULT_WEIGHTS)}
+function monthParts(month){return {year:Number(month.slice(0,4)),month:Number(month.slice(5,7))}}
+function localDateString(year,month,day){return String(year).padStart(4,"0")+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0")}
+function profileTrackerKeys(profile){
+ const keys=[...(profile.identityKeys||[])];
+ if(String(profile.name||"").toLowerCase()==="thiraj")keys.push("detailer|Thiraj");
+ if(String(profile.name||"").toLowerCase()==="vinodhan")keys.push("detailer|Vinodha");
+ return [...new Set(keys)];
+}
+function datesForProfile(profile,map,month){
+ const keys=profileTrackerKeys(profile),dates=[];
+ keys.forEach(key=>{const values=Array.isArray(map?.[key])?map[key]:[];values.forEach(date=>{if(typeof date==="string"&&date.startsWith(month+"-"))dates.push(date)})});
+ return [...new Set(dates)].sort();
+}
+function unauthorizedDatesForProfile(profile,month){
+ return [...new Set(monthlyUnauthorized.filter(x=>x.employeeId===profile.employeeId&&x.status!=="Voided"&&x.approvedForScoring!==false&&String(x.date||"").startsWith(month+"-")).map(x=>x.date))].sort();
+}
+function getAttendanceSnapshot(profile,lateArrivals){
+ const month=$("performanceMonth").value,parts=monthParts(month);
+ const offDates=datesForProfile(profile,trackerData?.workerOffDays||{},month);
+ const approvedLeaveDates=datesForProfile(profile,trackerData?.workerLeaveDays||{},month);
+ const unauthorizedAbsenceDates=unauthorizedDatesForProfile(profile,month);
+ const attendance=EmployeeManagementEngine.calculateAttendance({
+  year:parts.year,month:parts.month,offDates:offDates,approvedLeaveDates:approvedLeaveDates,
+  unauthorizedAbsenceDates:unauthorizedAbsenceDates,lateArrivals:lateArrivals,
+  standardDailyHours:Number($("standardDailyHours").value)
+ });
+ return {attendance,offDates,approvedLeaveDates,unauthorizedAbsenceDates};
+}
+function getSettingsFromUI(){
+ return {
+  standardDailyHours:Number($("standardDailyHours").value),
+  effectiveFrom:$("settingsEffectiveFrom").value,
+  weights:{
+   hoursSold:Number($("weightHoursSold").value),efficiency:Number($("weightEfficiency").value),
+   utilisation:Number($("weightUtilisation").value),productivity:Number($("weightProductivity").value),
+   attendance:Number($("weightAttendance").value),onTime:Number($("weightOnTime").value),quality:Number($("weightQuality").value)
+  }
+ };
+}
+function updateMonthlyActions(){
+ const cycleStatus=monthlyCycle?.status||"";
+ const approvedSnapshot=monthlyPerformance.some(x=>x.approvedSnapshot===true);
+ $("approveMonthlyBtn").disabled=cycleStatus!=="Ready for Review"||approvedSnapshot||monthlyInputsDirty||settingsDirty;
+ $("publishMonthlyBtn").disabled=cycleStatus!=="Approved";
+}
+function markMonthlyInputsDirty(){
+ monthlyInputsDirty=true;calculateMonthlyResults();updateMonthlyActions();
+}
+function updateWeightsTotal(){
+ const settings=getSettingsFromUI(),total=Object.values(settings.weights).reduce((sum,value)=>sum+(Number.isFinite(value)?value:0),0);
+ const valid=Number.isFinite(settings.standardDailyHours)&&settings.standardDailyHours>0&&Math.abs(total-100)<0.0001;
+ $("weightsTotal").textContent="Total weight: "+total+" / 100"+(valid?" · Valid":" · Must total exactly 100; standard daily hours must be greater than zero");
+ $("weightsTotal").classList.toggle("error",!valid);$("weightsTotal").classList.toggle("success",valid);
+ $("saveSettingsBtn").disabled=!valid||!settings.effectiveFrom;
+ const locked=monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status);
+ $("saveMonthlyInputsBtn").disabled=!!locked||settingsDirty;
+ updateMonthlyActions();
+}
+function renderUnauthorizedAbsences(){
+ const employeeSelect=$("absenceEmployee");if(!employeeSelect)return;
+ const selected=employeeSelect.value;
+ employeeSelect.innerHTML=profiles.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(p=>'<option value="'+esc(p.employeeId)+'">'+esc(p.name)+' · '+esc(p.employeeNumber||"No number")+'</option>').join("");
+ if(selected&&profiles.some(p=>p.employeeId===selected))employeeSelect.value=selected;
+ const target=$("unauthorizedAbsenceList");
+ if(!monthlyUnauthorized.length){target.textContent="No unauthorized absence records for this month.";return}
+ target.innerHTML=monthlyUnauthorized.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(item=>{
+  const employee=profiles.find(p=>p.employeeId===item.employeeId);
+  const correction=item.pendingScoreCorrection?" · Score correction pending":item.approvedForScoring===false?" · Not included in score":"";
+  return '<div>'+esc(item.date)+' · '+esc(employee?.name||item.employeeId)+' · '+esc(item.reason||"No reason recorded")+' · '+esc(item.status||"Recorded")+esc(correction)+'</div>';
+ }).join("");
+}
+async function saveUnauthorizedAbsence(){
+ const employeeId=$("absenceEmployee").value,date=$("absenceDate").value,reason=$("absenceReason").value.trim();
+ const month=$("performanceMonth").value;
+ if(!employeeId||!date||!reason){status("monthlyStatus","Select an employee, absence date and reason.","error");return}
+ if(date.slice(0,7)!==month){status("monthlyStatus","The absence date must belong to the selected performance month.","error");return}
+ if(monthlyUnauthorized.some(x=>x.employeeId===employeeId&&x.date===date&&x.status!=="Voided")){status("monthlyStatus","An unauthorized absence is already recorded for this employee on that date.","error");return}
+ const cycleSnap=await cyclesRef.doc(month).get(),approvedMonth=cycleSnap.exists&&["Approved","Published"].includes(cycleSnap.data().status);
+ const absenceRef=unauthorizedRef.doc(),absenceAudit=auditRef.doc(),correctionRef=correctionsRef.doc(),correctionAudit=auditRef.doc();
+ const now=firebase.firestore.FieldValue.serverTimestamp();
+ const record={employeeId:employeeId,date:date,performanceMonth:month,reason:reason,status:"Recorded",
+  approvedForScoring:!approvedMonth,pendingScoreCorrection:approvedMonth,createdAt:now,createdBy:user.uid,
+  updatedAt:now,updatedBy:user.uid,lastAuditId:absenceAudit.id};
+ const batch=db.batch();batch.set(absenceRef,record);
+ batch.set(absenceAudit,{targetCollection:"employeeUnauthorizedLeave",targetId:absenceRef.id,action:"unauthorized-absence-recorded",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:null,after:record});
+ if(approvedMonth){
+  const correction={sourceType:"attendance",sourceRecordId:absenceRef.id,performanceMonth:month,employeeIds:[employeeId],
+   reason:reason,approvedEmployeeIds:[],revisedPerformanceIds:[],status:"Pending management approval",createdAt:now,createdBy:user.uid,lastAuditId:correctionAudit.id};
+  batch.set(correctionRef,correction);
+  batch.set(correctionAudit,{targetCollection:"employeeScoreCorrections",targetId:correctionRef.id,action:"score-correction-requested",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:null,after:correction});
+ }
+ $("addUnauthorizedAbsenceBtn").disabled=true;
+ try{
+  await batch.commit();$("absenceReason").value="";await loadData();await loadMonthData();
+  status("monthlyStatus",approvedMonth?"Absence recorded but excluded from the approved score. A correction request is pending management approval.":"Unauthorized absence recorded and included in attendance calculations.","success");
+ }catch(err){status("monthlyStatus",err.message||"Unable to record unauthorized absence.","error")}
+ finally{$("addUnauthorizedAbsenceBtn").disabled=false}
+}
+async function loadMonthData(){
+ const month=$("performanceMonth").value;if(!/^\d{4}-\d{2}$/.test(month))return;
+ status("monthlyStatus","Loading attendance, job, delay, quality and scoring records for "+month+"…");
+ const result=await Promise.all([
+  attendanceRef.where("performanceMonth","==",month).get(),
+  performanceRef.where("performanceMonth","==",month).get(),
+  unauthorizedRef.where("performanceMonth","==",month).get(),
+  cyclesRef.doc(month).get(),settingsRef.get()
+ ]);
+ monthlyAttendance=result[0].docs.map(d=>({id:d.id,...d.data()}));
+ monthlyPerformance=result[1].docs.map(d=>({id:d.id,...d.data()}));
+ monthlyUnauthorized=result[2].docs.map(d=>({id:d.id,...d.data()}));if(!$("absenceDate").value||!$("absenceDate").value.startsWith(month+"-"))$("absenceDate").value=month+"-01";renderUnauthorizedAbsences();renderCorrections();
+ monthlyCycle=result[3].exists?result[3].data():null;monthlyInputsDirty=false;
+ const settings=result[4].docs.map(d=>({id:d.id,...d.data()})).filter(s=>String(s.effectiveFrom||"")<=month).sort((a,b)=>String(b.effectiveFrom).localeCompare(String(a.effectiveFrom))||((b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0)));
+ monthlySettings=settings[0]||{effectiveFrom:month,standardDailyHours:8,weights:defaultWeights()};
+ $("settingsEffectiveFrom").value=monthlySettings.effectiveFrom||month;
+ $("standardDailyHours").value=monthlySettings.standardDailyHours||8;
+ const w=Object.assign(defaultWeights(),monthlySettings.weights||{});
+ $("weightHoursSold").value=w.hoursSold;$("weightEfficiency").value=w.efficiency;$("weightUtilisation").value=w.utilisation;
+ $("weightProductivity").value=w.productivity;$("weightAttendance").value=w.attendance;$("weightOnTime").value=w.onTime;$("weightQuality").value=w.quality;
+ settingsDirty=false;updateWeightsTotal();renderMonthlyTable();
+ const approved=monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status)||monthlyPerformance.some(x=>x.approvedSnapshot===true);
+ if(approved)status("monthlyStatus","This month is "+(monthlyCycle?.status||"Approved")+" and locked. Historical approved records cannot be overwritten.","success");
+}
+function latestPerformanceFor(employeeId){
+ return monthlyPerformance.filter(x=>x.employeeId===employeeId).sort((a,b)=>(Number(b.revisionNumber)||1)-(Number(a.revisionNumber)||1))[0]||null;
+}
+function renderMonthlyTable(){
+ const body=$("monthlyTableBody"),month=$("performanceMonth").value;
+ if(!profiles.length){body.innerHTML='<tr><td colspan="9">Create employee profiles before entering monthly performance.</td></tr>';return}
+ const approved=monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status)||monthlyPerformance.some(x=>x.approvedSnapshot===true);
+ body.innerHTML=profiles.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(profile=>{
+  const attendanceRecord=monthlyAttendance.find(x=>x.employeeId===profile.employeeId)||{};
+  const off=datesForProfile(profile,trackerData?.workerOffDays||{},month),leave=datesForProfile(profile,trackerData?.workerLeaveDays||{},month);
+  const parts=monthParts(month),scheduled=Math.max(0,new Date(parts.year,parts.month,0).getDate()-new Set([...off,...leave]).size);
+  const late=Number(attendanceRecord.lateArrivals||0),options=Array.from({length:scheduled+1},(_,n)=>'<option value="'+n+'" '+(n===late?"selected":"")+'>'+n+'</option>').join("");
+  const calculatedAttendance=getAttendanceSnapshot(profile,late).attendance;
+  const perf=latestPerformanceFor(profile.employeeId)||{};
+  const attendance=approved&&attendanceRecord.attendedDays!=null?{attendedDays:attendanceRecord.attendedDays,hoursAttended:attendanceRecord.hoursAttended,scheduledWorkingDays:attendanceRecord.scheduledWorkingDays}:calculatedAttendance;
+  return '<tr data-month-employee="'+esc(profile.employeeId)+'"><td><b>'+esc(profile.name)+'</b><small>'+esc(profile.employeeNumber||"No employee number")+'</small></td>'+
+   '<td><input type="number" min="0" step="0.25" data-hours-sold value="'+(attendanceRecord.hoursSold??"")+'" '+(approved?"disabled":"")+'></td>'+
+   '<td><input type="number" min="0" step="0.25" data-actual-hours value="'+(attendanceRecord.actualHoursWorked??"")+'" '+(approved?"disabled":"")+'></td>'+
+   '<td><input type="number" min="0" step="0.25" data-available-hours value="'+(attendanceRecord.availableHours??"")+'" '+(approved?"disabled":"")+'></td>'+
+   '<td><select data-late-arrivals '+(approved?"disabled":"")+'>'+options+'</select></td>'+
+   '<td><span data-attended-days>'+attendance.attendedDays+'</span><small>'+attendance.scheduledWorkingDays+' scheduled</small></td>'+
+   '<td><span data-hours-attended>'+attendance.hoursAttended+'</span></td>'+
+   '<td><b data-month-score>'+(perf.automaticTotalScore??"—")+'</b><small data-month-points></small></td>'+
+   '<td><span data-month-state>'+(perf.completionState||"Pending inputs")+'</span></td></tr>';
+ }).join("");
+ $("saveMonthlyInputsBtn").disabled=approved;
+ calculateMonthlyResults();
+}
+function calculateMonthlyResults(){
+ const month=$("performanceMonth").value;if(!/^\d{4}-\d{2}$/.test(month))return [];
+ const locked=monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status)||monthlyPerformance.some(x=>x.approvedSnapshot===true);
+ if(locked){
+  const approvedRows=profiles.map(profile=>({profile,performance:latestPerformanceFor(profile.employeeId)}))
+   .filter(x=>x.performance&&Number.isFinite(x.performance.finalTotalScore))
+   .sort((a,b)=>b.performance.finalTotalScore-a.performance.finalTotalScore);
+  $("monthlyRanking").innerHTML=approvedRows.slice(0,3).map((x,i)=>'<article class="person"><div class="person-info"><strong>#'+(i+1)+' '+esc(x.profile.name)+'</strong><small>'+x.performance.finalTotalScore.toFixed(2)+' / 100 · Approved snapshot</small></div></article>').join("");
+  status("monthlyStatus",(monthlyCycle?.status||"Approved")+" · Showing the preserved approved score snapshot. No recalculation or editing is permitted.","success");
+  return [];
+ }
+ const dailyHours=Number($("standardDailyHours").value);
+ if(!Number.isFinite(dailyHours)||dailyHours<=0){status("monthlyStatus","Standard daily hours must be greater than zero.","error");return []}
+ let weights;
+ try{weights=EmployeeManagementEngine.validateWeights(getSettingsFromUI().weights)}catch(err){status("monthlyStatus",err.message,"error");return []}
+ const rows=[...document.querySelectorAll("[data-month-employee]")],results=[];
+ rows.forEach(row=>{
+  const employeeId=row.dataset.monthEmployee,profile=profiles.find(p=>p.employeeId===employeeId);
+  if(!profile)return;
+  const number=selector=>{const value=row.querySelector(selector).value;return value===""?null:Number(value)};
+  const hoursSold=number("[data-hours-sold]"),actualHoursWorked=number("[data-actual-hours]"),availableHours=number("[data-available-hours]");
+  const lateArrivals=Number(row.querySelector("[data-late-arrivals]").value||0);
+  const snapshot=getAttendanceSnapshot(profile,lateArrivals),employeeJobs=jobRecords.filter(j=>j.performanceMonth===month&&j.eligibleForScoring===true&&(j.employeeIds||[]).includes(employeeId));
+  const eligibleJobs=employeeJobs.map(j=>j.sourceVehicleId||j.id);
+  const delayForEmployee=delayAttributions.filter(a=>a.employeeId===employeeId&&a.performanceMonth===month);
+  const qualityForEmployee=qualityIssues.filter(q=>q.status==="Verified"&&q.performanceMonth===month).flatMap(q=>(q.attributions||[]).filter(a=>a.employeeId===employeeId).map(a=>({...a,jobId:a.jobId||q.sourceVehicleId,verified:a.verified===true})));
+  const pendingJobs=employeeJobs.filter(j=>j.delayReviewStatus==="Pending review"||j.delayReviewStatus==="Missing expected delivery date");
+  const unmappedJobs=employeeJobs.filter(j=>(j.unmappedWorkerKeys||[]).length>0);
+  const pendingQuality=qualityIssues.filter(q=>String(q.originalDeliveryDate||"").slice(0,7)===month&&q.status==="Pending verification").filter(q=>{
+   const job=jobRecords.find(j=>(j.sourceVehicleId||j.id)===q.sourceVehicleId);
+   return !job||(job.employeeIds||[]).includes(employeeId);
+  });
+  const score=EmployeeManagementEngine.calculateMonthlyScore({
+   hoursSold:hoursSold,actualHoursWorked:actualHoursWorked,availableHours:availableHours,attendance:snapshot.attendance,
+   eligibleJobs:eligibleJobs,delayAttributions:delayForEmployee,qualityAttributions:qualityForEmployee,weights:weights
+  });
+  const extra=[];
+  if(pendingJobs.length)extra.push("pendingDeliveryReview");
+  if(unmappedJobs.length)extra.push("unmappedJobEmployees");
+  if(pendingQuality.length)extra.push("pendingQualityVerification");
+  const missing=[...new Set([...score.missing,...extra])],complete=score.complete&&extra.length===0;
+  const totalScore=complete?score.totalScore:null;
+  row.querySelector("[data-attended-days]").textContent=snapshot.attendance.attendedDays;
+  row.querySelector("[data-hours-attended]").textContent=snapshot.attendance.hoursAttended;
+  row.querySelector("[data-month-score]").textContent=totalScore===null?"—":totalScore.toFixed(2);
+  row.querySelector("[data-month-points]").textContent=complete?Object.entries(score.points).map(([k,v])=>k+": "+v).join(" · "):missing.join(", ");
+  row.querySelector("[data-month-state]").textContent=complete?"Ready": "Pending inputs";
+  results.push({profile,inputs:{hoursSold,actualHoursWorked,availableHours,lateArrivals},attendance:snapshot.attendance,
+   attendanceSnapshot:{offDates:snapshot.offDates,approvedLeaveDates:snapshot.approvedLeaveDates,unauthorizedAbsenceDates:snapshot.unauthorizedAbsenceDates},
+   eligibleJobs,delayAttributions:delayForEmployee,qualityAttributions:qualityForEmployee,score:score,
+   complete:complete,totalScore:totalScore,missing:missing});
+ });
+ monthlyCalculations=results;
+ const complete=results.length===profiles.length&&results.length>0&&results.every(x=>x.complete);
+ const monthJobs=jobRecords.filter(j=>j.performanceMonth===month&&j.eligibleForScoring===true);
+ const unresolved=monthJobs.filter(j=>j.delayReviewStatus==="Pending review"||j.delayReviewStatus==="Missing expected delivery date").length;
+ const unmapped=monthJobs.filter(j=>(j.unmappedWorkerKeys||[]).length>0).length;
+ const pendingQuality=qualityIssues.filter(q=>String(q.originalDeliveryDate||"").slice(0,7)===month&&q.status==="Pending verification").length;
+ const cycleReady=complete&&unresolved===0&&unmapped===0&&pendingQuality===0;
+ const ranked=results.filter(x=>x.complete).sort((a,b)=>b.totalScore-a.totalScore);
+ $("monthlyRanking").innerHTML=ranked.slice(0,3).map((x,i)=>'<article class="person"><div class="person-info"><strong>#'+(i+1)+' '+esc(x.profile.name)+'</strong><small>'+x.totalScore.toFixed(2)+' / 100</small></div></article>').join("")||'<p class="hint">Rankings will appear when complete scores are available.</p>';
+ if(monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status))return results;
+ status("monthlyStatus",(cycleReady?"Ready for Review":"Pending Inputs")+(monthlyInputsDirty||settingsDirty?" · Unsaved changes; save before approval":"")+" · "+results.filter(x=>!x.complete).length+" employee score(s) incomplete · "+unresolved+" delivery review(s) pending · "+pendingQuality+" quality issue(s) awaiting verification · "+unmapped+" job(s) with unmapped employees.",cycleReady&&!monthlyInputsDirty&&!settingsDirty?"success":"");
+ return results;
+}
+async function saveMonthlyInputs(){
+ const month=$("performanceMonth").value;if(!/^\d{4}-\d{2}$/.test(month))return;
+ if(monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status)||monthlyPerformance.some(x=>x.approvedSnapshot===true)){status("monthlyStatus","Approved or Published months are locked. Use the correction workflow instead.","error");return}
+ if(settingsDirty){status("monthlyStatus","Save the new scoring settings version before saving this month's inputs.","error");return}
+ const results=calculateMonthlyResults();if(results.length!==profiles.length||!results.length){status("monthlyStatus","No complete employee roster is available.","error");return}
+ const weights=EmployeeManagementEngine.validateWeights(monthlySettings?.weights||defaultWeights());
+ const settingsSnapshot={settingsId:monthlySettings.id||null,effectiveFrom:monthlySettings.effectiveFrom||month,weights:weights,standardDailyHours:monthlySettings.standardDailyHours||8};
+ const batch=db.batch(),cycleRef=cyclesRef.doc(month),cycleAudit=auditRef.doc();
+ const existingCycle=monthlyCycle||null;
+ results.forEach(item=>{
+  const id=item.profile.employeeId+"_"+month,attendanceDoc=attendanceRef.doc(id),performanceDoc=performanceRef.doc(id);
+  const oldAttendance=monthlyAttendance.find(x=>x.employeeId===item.profile.employeeId)||null;
+  const oldPerformance=latestPerformanceFor(item.profile.employeeId);
+  if(oldPerformance?.approvedSnapshot===true)throw new Error("An approved employee performance record cannot be overwritten.");
+  const attendanceAudit=auditRef.doc(),performanceAudit=auditRef.doc();
+  const now=firebase.firestore.FieldValue.serverTimestamp();
+  const attendanceRecord={employeeId:item.profile.employeeId,performanceMonth:month,offDates:item.attendanceSnapshot.offDates,
+   approvedLeaveDates:item.attendanceSnapshot.approvedLeaveDates,unauthorizedAbsenceDates:item.attendanceSnapshot.unauthorizedAbsenceDates,
+   lateArrivals:item.inputs.lateArrivals,scheduledWorkingDays:item.attendance.scheduledWorkingDays,attendedDays:item.attendance.attendedDays,
+   standardDailyHours:item.attendance.standardDailyHours,hoursAttended:item.attendance.hoursAttended,
+   hoursSold:item.inputs.hoursSold,actualHoursWorked:item.inputs.actualHoursWorked,availableHours:item.inputs.availableHours,
+   createdAt:oldAttendance?.createdAt||now,createdBy:oldAttendance?.createdBy||user.uid,updatedAt:now,updatedBy:user.uid,lastAuditId:attendanceAudit.id};
+  const performanceRecord={employeeId:item.profile.employeeId,performanceMonth:month,eligibleJobs:item.eligibleJobs,
+   delayAttributions:item.delayAttributions,qualityAttributions:item.qualityAttributions,attendanceSnapshot:attendanceRecord,
+   automaticMetrics:item.score.metrics,automaticPoints:item.score.points,automaticTotalScore:item.totalScore,
+   finalPoints:item.score.points,finalTotalScore:item.totalScore,managementAdjustments:oldPerformance?.managementAdjustments||[],
+   completionState:item.complete?"Complete":"Pending Inputs",status:item.complete?"Ready for Review":"Pending Inputs",missing:item.missing,weightsSnapshot:weights,
+   standardDailyHoursSnapshot:item.attendance.standardDailyHours,settingsSnapshot:settingsSnapshot,
+   approvedSnapshot:false,revisionNumber:oldPerformance?.revisionNumber||1,
+   createdAt:oldPerformance?.createdAt||now,createdBy:oldPerformance?.createdBy||user.uid,updatedAt:now,updatedBy:user.uid,lastAuditId:performanceAudit.id};
+  batch.set(attendanceDoc,attendanceRecord);
+  batch.set(attendanceAudit,{targetCollection:"employeeAttendanceRecords",targetId:id,action:oldAttendance?"attendance-inputs-updated":"attendance-inputs-created",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:oldAttendance,after:attendanceRecord});
+  batch.set(performanceDoc,performanceRecord);
+  batch.set(performanceAudit,{targetCollection:"employeeMonthlyPerformance",targetId:id,action:oldPerformance?"monthly-performance-recalculated":"monthly-performance-calculated",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:oldPerformance,after:performanceRecord});
+ });
+ const monthJobs=jobRecords.filter(j=>j.performanceMonth===month&&j.eligibleForScoring===true);
+ const unresolvedJobs=monthJobs.filter(j=>j.delayReviewStatus==="Pending review"||j.delayReviewStatus==="Missing expected delivery date").length;
+ const unmappedJobs=monthJobs.filter(j=>(j.unmappedWorkerKeys||[]).length>0).length;
+ const pendingQuality=qualityIssues.filter(q=>String(q.originalDeliveryDate||"").slice(0,7)===month&&q.status==="Pending verification").length;
+ const allComplete=results.length===profiles.length&&results.length>0&&results.every(x=>x.complete)&&unresolvedJobs===0&&unmappedJobs===0&&pendingQuality===0;
+ const parts=monthParts(month),nextMonth=parts.month===12?1:parts.month+1,nextYear=parts.month===12?parts.year+1:parts.year;
+ const cycleRecord={performanceMonth:month,status:allComplete?"Ready for Review":"Pending Inputs",
+  inputWindowStart:localDateString(nextYear,nextMonth,1),inputWindowEnd:localDateString(nextYear,nextMonth,7),
+  weightsSnapshot:weights,standardDailyHoursSnapshot:settingsSnapshot.standardDailyHours,
+  settingsId:settingsSnapshot.settingsId,thresholdsVersion:"default-v1",calculatedAt:firebase.firestore.FieldValue.serverTimestamp(),
+  revisionNumber:existingCycle?.revisionNumber||1,createdAt:existingCycle?.createdAt||firebase.firestore.FieldValue.serverTimestamp(),
+  createdBy:existingCycle?.createdBy||user.uid,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid,lastAuditId:cycleAudit.id};
+ batch.set(cycleRef,cycleRecord);
+ batch.set(cycleAudit,{targetCollection:"employeeMonthlyCycles",targetId:month,action:existingCycle?"monthly-cycle-recalculated":"monthly-cycle-created",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:existingCycle,after:cycleRecord});
+ $("saveMonthlyInputsBtn").disabled=true;status("monthlyStatus","Saving monthly inputs, calculated scores and audit history…");
+ try{await batch.commit();await loadMonthData();status("monthlyStatus",cycleRecord.status+" · Monthly inputs and score calculations saved. Nothing has been published.","success")}
+ catch(err){status("monthlyStatus",err.message||"Could not save monthly performance inputs.","error")}
+ finally{$("saveMonthlyInputsBtn").disabled=false}
+}
+async function approveMonthlyResults(){
+ const month=$("performanceMonth").value;
+ if(!monthlyCycle||monthlyCycle.status!=="Ready for Review"){status("approvalStatus","The month must be Ready for Review before approval.","error");return}
+ if(monthlyInputsDirty||settingsDirty){status("approvalStatus","Save all input and settings changes before approval.","error");return}
+ const records=profiles.map(p=>latestPerformanceFor(p.employeeId)).filter(x=>x&&x.completionState==="Complete"&&Number.isFinite(x.finalTotalScore));
+ if(records.length!==profiles.length||!records.length){status("approvalStatus","Every employee must have a complete monthly score before approval.","error");return}
+ const ranked=records.slice().sort((a,b)=>b.finalTotalScore-a.finalTotalScore);
+ if(ranked.length>1&&ranked[0].finalTotalScore===ranked[1].finalTotalScore){
+  status("approvalStatus","Tie review required: multiple employees share the highest score. No Gold or Silver award will be assigned automatically.","error");return;
+ }
+ if(ranked.length>2&&ranked[1].finalTotalScore===ranked[2].finalTotalScore){
+  status("approvalStatus","Tie review required: multiple employees share the second-place score. No Silver award will be assigned automatically.","error");return;
+ }
+ const gold=ranked[0],silver=ranked.length>1?ranked[1]:null;
+ const awardSnap=await awardsRef.get();
+ const sameMonth=awardSnap.docs.filter(d=>d.data().performanceMonth===month);
+ if(sameMonth.length){status("approvalStatus","Award records already exist for this month. Refresh and review the existing approval before continuing.","error");return}
+ const batch=db.batch(),cycleRef=cyclesRef.doc(month),cycleAudit=auditRef.doc();
+ const now=firebase.firestore.FieldValue.serverTimestamp();
+ const awardWinners=[{record:gold,type:"Gold"},...(silver?[{record:silver,type:"Silver"}]:[])];
+ for(const performance of records){
+  const profile=profiles.find(p=>p.employeeId===performance.employeeId);
+  const award=awardWinners.find(x=>x.record.employeeId===performance.employeeId);
+  const performanceDocRef=performanceRef.doc(performance.id),audit=auditRef.doc();
+  const update={approvedSnapshot:true,status:"Approved",approvedAt:now,approvedBy:user.uid,
+   awardType:award?award.type:null,finalTotalScore:performance.finalTotalScore,finalPoints:performance.finalPoints,lastAuditId:audit.id};
+  batch.update(performanceDocRef,update);
+  batch.set(audit,{targetCollection:"employeeMonthlyPerformance",targetId:performance.id,action:"monthly-performance-approved",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:performance,after:update});
+ }
+ for(const winner of awardWinners){
+  const profile=profiles.find(p=>p.employeeId===winner.record.employeeId);
+  const awardId=winner.record.employeeId+"_"+month+"_"+winner.type,awardRef=awardsRef.doc(awardId),audit=auditRef.doc();
+  const awardRecord={employeeId:winner.record.employeeId,employeeName:profile?.name||winner.record.employeeId,
+   jobCategories:profile?.jobCategories||[],performanceMonth:month,awardType:winner.type,
+   score:winner.record.finalTotalScore,starValue:1,createdAt:now,createdBy:user.uid,lastAuditId:audit.id};
+  batch.set(awardRef,awardRecord);
+  batch.set(audit,{targetCollection:"employeeAwards",targetId:awardId,action:"monthly-award-created",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:null,after:awardRecord});
+ }
+ for(const profile of profiles){
+  const goldStars=awardSnap.docs.filter(d=>d.data().employeeId===profile.employeeId&&d.data().awardType==="Gold").length+(gold.employeeId===profile.employeeId?1:0);
+  const silverStars=awardSnap.docs.filter(d=>d.data().employeeId===profile.employeeId&&d.data().awardType==="Silver").length+(silver?.employeeId===profile.employeeId?1:0);
+  const score=records.find(x=>x.employeeId===profile.employeeId);
+  const profileRef=profilesRef.doc(profile.employeeId),audit=auditRef.doc();
+  const update={latestApprovedMonthlyScore:score.finalTotalScore,latestApprovedMonth:month,
+   cumulativeGoldStars:goldStars,cumulativeSilverStars:silverStars,updatedAt:now,updatedBy:user.uid,lastAuditId:audit.id};
+  batch.update(profileRef,update);
+  batch.set(audit,{targetCollection:"employeeProfiles",targetId:profile.employeeId,action:"approved-score-and-award-summary-updated",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:{
+    latestApprovedMonthlyScore:profile.latestApprovedMonthlyScore||null,latestApprovedMonth:profile.latestApprovedMonth||null,
+    cumulativeGoldStars:profile.cumulativeGoldStars||0,cumulativeSilverStars:profile.cumulativeSilverStars||0
+   },after:update});
+ }
+ const ranking=ranked.map((x,index)=>({employeeId:x.employeeId,score:x.finalTotalScore,rank:index+1,awardType:x.employeeId===gold.employeeId?"Gold":silver&&x.employeeId===silver.employeeId?"Silver":null}));
+ const cycleUpdate={status:"Approved",approvedAt:now,approvedBy:user.uid,goldWinner:gold.employeeId,
+  silverWinner:silver?silver.employeeId:null,approvedRanking:ranking,updatedAt:now,updatedBy:user.uid,lastAuditId:cycleAudit.id};
+ batch.update(cycleRef,cycleUpdate);
+ batch.set(cycleAudit,{targetCollection:"employeeMonthlyCycles",targetId:month,action:"monthly-cycle-approved",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:monthlyCycle,after:cycleUpdate});
+ $("approveMonthlyBtn").disabled=true;status("approvalStatus","Approving monthly results and creating Gold/Silver award records…");
+ try{
+  await batch.commit();await loadData();await loadMonthData();
+  status("approvalStatus","Monthly results approved. Gold: "+(profiles.find(p=>p.employeeId===gold.employeeId)?.name||"Winner")+
+   (silver?" · Silver: "+(profiles.find(p=>p.employeeId===silver.employeeId)?.name||"Winner"):" · No Silver award (only one employee).")+
+   " Results have not been published to the wall.","success");
+ }catch(err){status("approvalStatus",err.message||"Monthly approval failed.","error")}
+ finally{updateMonthlyActions()}
+}
+async function publishMonthlyResults(){
+ const month=$("performanceMonth").value;
+ if(!monthlyCycle||monthlyCycle.status!=="Approved"){status("approvalStatus","Only an Approved month can be published.","error");return}
+ const cycleRef=cyclesRef.doc(month),audit=auditRef.doc(),now=firebase.firestore.FieldValue.serverTimestamp();
+ const update={status:"Published",publishedAt:now,publishedBy:user.uid,updatedAt:now,updatedBy:user.uid,lastAuditId:audit.id};
+ const batch=db.batch();batch.update(cycleRef,update);
+ batch.set(audit,{targetCollection:"employeeMonthlyCycles",targetId:month,action:"monthly-cycle-published",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:monthlyCycle,after:update});
+ $("publishMonthlyBtn").disabled=true;
+ try{await batch.commit();await loadMonthData();status("approvalStatus","Monthly results published. The wall display may now show this month's approved awards.","success")}
+ catch(err){status("approvalStatus",err.message||"Unable to publish monthly results.","error")}
+ finally{updateMonthlyActions()}
+}
+async function saveScoringSettings(){
+ const settings=getSettingsFromUI();
+ try{EmployeeManagementEngine.validateWeights(settings.weights)}catch(err){status("monthlyStatus",err.message,"error");return}
+ if(!Number.isFinite(settings.standardDailyHours)||settings.standardDailyHours<=0||!/^\d{4}-\d{2}$/.test(settings.effectiveFrom)){status("monthlyStatus","Enter valid standard daily hours and an effective month.","error");return}
+ if(monthlyCycle&&["Approved","Published"].includes(monthlyCycle.status)){status("monthlyStatus","This month is locked. Choose a future or editable month for new settings.","error");return}
+ const doc=settingsRef.doc(),audit=auditRef.doc(),record={effectiveFrom:settings.effectiveFrom,standardDailyHours:settings.standardDailyHours,
+  weights:settings.weights,thresholdsVersion:"default-v1",createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,lastAuditId:audit.id};
+ const batch=db.batch();batch.set(doc,record);
+ batch.set(audit,{targetCollection:"employeeScoringSettings",targetId:doc.id,action:"scoring-settings-created",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:record});
+ try{await batch.commit();settingsDirty=false;await loadMonthData();status("monthlyStatus","New scoring settings version saved. Earlier approved month snapshots remain unchanged.","success")}
+ catch(err){status("monthlyStatus",err.message||"Unable to save scoring settings.","error")}
+}
+function getDeliveredStageDate(vehicle){
+ const history=Array.isArray(vehicle.stageHistory)?vehicle.stageHistory.filter(x=>x&&x.stage==="Delivered"):[];
+ const latest=history.length?history[history.length-1]:null;
+ return String(latest?.dateTime||latest?.date||vehicle.completedAt||vehicle.completedDate||vehicle.updatedDate||"");
+}
+function findProfileForWorker(role,name){
+ const raw=role+"|"+String(name).trim();
+ const canonical=EmployeeManagementProfiles.canonicalWorkerKey(role,name);
+ return profiles.find(p=>(p.identityKeys||[]).some(k=>k===raw||EmployeeManagementProfiles.canonicalWorkerKey(k.split("|")[0],k.split("|").slice(1).join("|"))===canonical));
+}
+async function syncDeliveredJobs(){
+ const button=$("syncDeliveredJobsBtn");button.disabled=true;
+ status("jobSyncStatus","Checking delivered Tracker vehicles and existing snapshots…");
+ try{
+  const snap=await trackerRef.get();if(!snap.exists)throw new Error("Tracker owner data was not found.");
+  const missingProfiles=roster.filter(entry=>!profileFor(entry));
+  if(missingProfiles.length)throw new Error("Complete the employee profiles and company employee numbers first. Missing: "+missingProfiles.map(x=>x.rosterName).join(", "));
+  const vehicles=Array.isArray(snap.data().vehicles)?snap.data().vehicles:[];
+  const existing=new Set(jobRecords.map(x=>x.sourceVehicleId||x.id));
+  const roleKeys=["technician","panelbeater","painter","detailer","tirealignment"];
+  const candidates=vehicles.filter(v=>v&&v.stage==="Delivered"&&v.id&&!existing.has(String(v.id)));
+  const pending=[],skipped=[];
+  for(const vehicle of candidates){
+   const actual=getDeliveredStageDate(vehicle);
+   if(!actual||!String(actual).slice(0,7).match(/^\d{4}-\d{2}$/)){skipped.push(String(vehicle.registration||vehicle.id)+" (missing Delivered date)");continue}
+   const expected=String(vehicle.originalExpectedDeliveryAt||vehicle.delivery||"");
+   const actualMs=Date.parse(actual),expectedMs=expected?Date.parse(expected):NaN;
+   const isLate=Number.isFinite(expectedMs)&&Number.isFinite(actualMs)&&actualMs>expectedMs;
+   const employeeIdsByCategory={},identityKeysByCategory={},unmappedWorkerKeys=[];
+   roleKeys.forEach(role=>{
+    const names=Array.isArray(vehicle[role])?vehicle[role]:[];
+    identityKeysByCategory[role]=names.map(name=>role+"|"+String(name).trim());
+    employeeIdsByCategory[role]=names.map(name=>{
+     const profile=findProfileForWorker(role,name);
+     if(!profile){unmappedWorkerKeys.push(role+"|"+String(name));return null}
+     return profile.employeeId;
+    }).filter(Boolean);
+   });
+   const employeeIds=[...new Set(Object.values(employeeIdsByCategory).flat())];
+   const performanceMonth=String(actual).slice(0,7);
+   const record={
+    sourceVehicleId:String(vehicle.id),jobCardNumber:String(vehicle.jobcard||""),registration:String(vehicle.registration||""),
+    make:String(vehicle.make||""),model:String(vehicle.model||""),originalExpectedDeliveryAt:expected||null,
+    currentExpectedDeliveryAt:String(vehicle.delivery||"")||null,dateRevisionHistory:Array.isArray(vehicle.deliveryDateHistory)?vehicle.deliveryDateHistory:[],
+    actualDeliveredAt:actual,performanceMonth:performanceMonth,deliveryStatus:"Delivered",eligibleForScoring:true,
+    employeeIdsByCategory:employeeIdsByCategory,trackerIdentityKeysByCategory:identityKeysByCategory,
+    employeeIds:employeeIds,unmappedWorkerKeys:unmappedWorkerKeys,
+    isLate:isLate,delayReviewStatus:!expected||!Number.isFinite(expectedMs)?"Missing expected delivery date":isLate?"Pending review":"On time",
+    delayAssessment:null,createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid
+   };
+   const jobRef=jobRecordsRef.doc(String(vehicle.id)),auditDoc=auditRef.doc();
+   record.lastAuditId=auditDoc.id;
+   pending.push({jobRef,auditDoc,record});
+  }
+  for(let start=0;start<pending.length;start+=200){
+   const batch=db.batch();
+   pending.slice(start,start+200).forEach(item=>{
+    batch.set(item.jobRef,item.record);
+    batch.set(item.auditDoc,{targetCollection:"employeeJobRecords",targetId:item.jobRef.id,action:"job-snapshot-created",actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:item.record});
+   });
+   await batch.commit();
+  }
+  await loadData();
+  status("jobSyncStatus",pending.length+" delivered job snapshot(s) created. "+skipped.length+" vehicle(s) skipped because no Delivered date was recorded. Existing snapshots were left unchanged.",skipped.length?"error":"success");
+  if(skipped.length)status("jobSyncStatus",skipped.slice(0,8).join(" · "),"error");
+ }catch(err){status("jobSyncStatus",err.message||"Unable to sync delivered jobs.","error")}
+ finally{button.disabled=false}
+}
+function renderJobRecords(){
+ const target=$("jobRegisterList");if(!target)return;
+ const pending=jobRecords.filter(x=>x.delayReviewStatus==="Pending review").length;
+ const missing=jobRecords.filter(x=>x.delayReviewStatus==="Missing expected delivery date").length;
+ const unmapped=jobRecords.filter(x=>(x.unmappedWorkerKeys||[]).length>0).length;
+ const onTime=jobRecords.filter(x=>x.delayReviewStatus==="On time").length;
+ target.innerHTML='<div class="person"><div class="person-info"><strong>'+jobRecords.length+' delivered job snapshot(s)</strong><small>'+onTime+' on time · '+pending+' late awaiting review · '+missing+' missing expected delivery date · '+unmapped+' with unmapped workers</small></div></div>';
+}
+function renderDelayReviews(){
+ const target=$("delayReviewList");if(!target)return;
+ const unresolved=jobRecords.filter(x=>x.delayReviewStatus==="Pending review"||x.delayReviewStatus==="Missing expected delivery date");
+ if(!unresolved.length){target.innerHTML='<p class="hint">No delivery delays are awaiting management review.</p>';return}
+ target.innerHTML=unresolved.map(job=>{
+  const needsDate=job.delayReviewStatus==="Missing expected delivery date";
+  const action=needsDate?"":'<button type="button" data-review-delay="'+esc(job.id)+'">Review delay</button>';
+  return '<article class="person"><div class="person-info"><strong>'+esc(job.registration||"Vehicle")+' · '+esc(job.jobCardNumber||"No job card")+'</strong><small>'+esc(job.performanceMonth||"Month missing")+' · Expected '+esc(job.originalExpectedDeliveryAt||"Not recorded")+'</small><small>Delivered '+esc(job.actualDeliveredAt||"Not recorded")+' · '+esc(job.delayReviewStatus)+'</small><small>Assigned: '+esc((job.employeeIds||[]).map(id=>profiles.find(p=>p.employeeId===id)?.name||id).join(", ")||"No mapped employees")+'</small></div>'+action+'</article>';
+ }).join("");
+}
+function renderDelayEmployees(job){
+ const assigned=new Set(job.employeeIds||[]);
+ const list=profiles.filter(p=>assigned.has(p.employeeId));
+ $("delayEmployeePicker").innerHTML=list.map(profile=>'<label class="check"><input type="checkbox" data-delay-employee value="'+esc(profile.employeeId)+'">'+esc(profile.name)+' · '+esc(profile.jobCategories.map(categoryLabel).join(", "))+'</label>').join("")||'<p class="hint">No mapped employees are assigned to this job. Use External-only if no employee is responsible.</p>';
+}
+function toggleDelayEmployees(){
+ const external=$("delayClassification").value==="external-only";
+ $("delayEmployeePicker").classList.toggle("hidden",external);
+ $("delayExternalHint").textContent=external?"External-only delays remain eligible jobs but add zero employee responsibility weight.":"Select every employee management confirms was responsible. Each selected employee receives the full weight.";
+}
+function openDelayReview(job){
+ if(!job||job.delayReviewStatus!=="Pending review")return;
+ selectedDelayJob=job;
+ $("delayReviewContext").textContent=job.registration+" · "+job.jobCardNumber+" · Expected "+job.originalExpectedDeliveryAt+" · Delivered "+job.actualDeliveredAt;
+ $("delayClassification").value="employee-related";$("delayManagementRemarks").value="";
+ renderDelayEmployees(job);toggleDelayEmployees();clearStatus("delayReviewStatus");
+ $("delayReviewEditor").classList.remove("hidden");$("delayReviewEditor").scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function saveDelayAssessment(){
+ const job=selectedDelayJob;if(!job)return;
+ const classification=$("delayClassification").value,remarks=$("delayManagementRemarks").value.trim();
+ const selected=[...document.querySelectorAll("[data-delay-employee]:checked")].map(x=>profiles.find(p=>p.employeeId===x.value)).filter(Boolean);
+ if(!remarks){status("delayReviewStatus","Management reason is required.","error");return}
+ if(classification!=="external-only"&&!selected.length){status("delayReviewStatus","Select one or more responsible employees, or choose External-only.","error");return}
+ const weight=classification==="employee-related"?1:classification==="mixed"?0.5:0;
+ const jobRef=jobRecordsRef.doc(job.id),jobAudit=auditRef.doc(),cycleRef=cyclesRef.doc(job.performanceMonth);
+ const correctionRef=correctionsRef.doc(),correctionAudit=auditRef.doc();
+ const attributionDocs=selected.map(profile=>({ref:delayRef.doc(),audit:auditRef.doc(),profile}));
+ const button=$("saveDelayReviewBtn");button.disabled=true;status("delayReviewStatus","Checking month approval and saving delay assessment…");
+ try{
+  await db.runTransaction(async tx=>{
+   const reads=await Promise.all([tx.get(jobRef),tx.get(cycleRef)]);
+   const snap=reads[0],cycleSnap=reads[1];
+   if(!snap.exists)throw new Error("This job snapshot no longer exists.");
+   const current=snap.data();if(current.delayReviewStatus!=="Pending review")throw new Error("This delay has already been reviewed.");
+   const cycleStatus=cycleSnap.exists?cycleSnap.data().status:"Pending Inputs";
+   const approvedMonth=cycleStatus==="Approved"||cycleStatus==="Published";
+   const pendingCorrection=approvedMonth&&selected.length>0;
+   const assessment={classification:classification,weight:weight,reason:remarks,employeeIds:selected.map(p=>p.employeeId),
+    reviewedBy:user.uid,reviewedAt:firebase.firestore.FieldValue.serverTimestamp(),pendingScoreCorrection:pendingCorrection,
+    correctionStatus:pendingCorrection?"Pending management approval":null};
+   const updated={delayAssessment:assessment,delayReviewStatus:"Reviewed",updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:user.uid,lastAuditId:jobAudit.id};
+   tx.update(jobRef,updated);
+   tx.set(jobAudit,{targetCollection:"employeeJobRecords",targetId:job.id,action:"delay-assessment-reviewed",actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:current.delayAssessment||null,after:updated});
+   attributionDocs.forEach(item=>{
+    const record={jobId:job.sourceVehicleId,jobRecordId:job.id,employeeId:item.profile.employeeId,employeeName:item.profile.name,
+     performanceMonth:job.performanceMonth,classification:classification,weight:weight,approved:!approvedMonth,reviewedBy:user.uid,
+     reviewedAt:firebase.firestore.FieldValue.serverTimestamp(),reason:remarks,lastAuditId:item.audit.id};
+    tx.set(item.ref,record);
+    tx.set(item.audit,{targetCollection:"employeeDelayAttributions",targetId:item.ref.id,action:"delay-attribution-created",
+     actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:record});
+   });
+   if(pendingCorrection){
+    const correctionData={sourceType:"delay",sourceRecordId:job.id,delayJobRecordId:job.id,performanceMonth:job.performanceMonth,
+     employeeIds:selected.map(p=>p.employeeId),reason:remarks,approvedEmployeeIds:[],revisedPerformanceIds:[],status:"Pending management approval",
+     createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,lastAuditId:correctionAudit.id};
+    tx.set(correctionRef,correctionData);
+    tx.set(correctionAudit,{targetCollection:"employeeScoreCorrections",targetId:correctionRef.id,
+     action:"score-correction-requested",actorUid:user.uid,actorName:user.email||"Management",
+     timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:correctionData});
+   }
+  });
+  $("delayReviewEditor").classList.add("hidden");selectedDelayJob=null;await loadData();
+ }catch(err){status("delayReviewStatus",err.message||"Unable to save delay assessment.","error")}
+ finally{button.disabled=false}
+}
+function renderQualityManagementStatus(){
+ const pending=qualityIssues.filter(x=>x.status==="Pending verification").length;
+ const correctionsPending=corrections.filter(x=>x.status==="Pending management approval").length;
+ status("qualityManagementStatus",pending+" issue(s) awaiting verification · "+correctionsPending+" approved-month score correction(s) awaiting management approval.",pending?"":"success");
+}
+function renderQualityIssues(){
+ const target=$("qualityManagementList");if(!target)return;
+ if(!qualityIssues.length){target.innerHTML='<p class="hint">No quality issues have been submitted by Front Office.</p>';renderQualityManagementStatus();return}
+ target.innerHTML=qualityIssues.slice().sort((a,b)=>String(b.reportedAt||"").localeCompare(String(a.reportedAt||""))).map(issue=>{
+  const pending=issue.status==="Pending verification";
+  const correction=issue.pendingScoreCorrection?" · Score correction pending":"";
+  const action=pending?'<button type="button" data-review-quality="'+esc(issue.id)+'">Review</button>':"";
+  return '<article class="person"><div class="person-info"><strong>'+esc(issue.registration||"Vehicle")+' · '+esc(issue.jobCardNumber||"No job card")+'</strong><small>'+esc(issue.issueCategory||"Uncategorised")+' · '+esc(issue.source||"")+' · '+esc(issue.originalDeliveryDate||"Delivery date missing")+'</small><small>'+esc(issue.description||"")+'</small><small>Status: '+esc(issue.status||"Pending verification")+esc(correction)+'</small></div>'+action+'</article>';
+ }).join("");
+ renderQualityManagementStatus();
+}
+function renderCorrections(){
+ const target=$("scoreCorrectionList");if(!target)return;
+ const visible=corrections.filter(x=>x.status==="Pending management approval"||(x.status==="Approved"&&x.awardReviewRequired===true));
+ if(!visible.length){target.innerHTML='<p class="hint">No approved-month score corrections are waiting.</p>';return}
+ target.innerHTML=visible.map(correction=>{
+  const issue=qualityIssues.find(x=>x.id===correction.qualityIssueId);
+  const job=jobRecords.find(x=>x.id===(correction.delayJobRecordId||correction.sourceRecordId));
+  const absence=monthlyUnauthorized.find(x=>x.id===correction.sourceRecordId);
+  const subject=issue?issue.registration+" · "+issue.jobCardNumber:job?job.registration+" · "+job.jobCardNumber:absence?absence.date+" · "+(profiles.find(p=>p.employeeId===absence.employeeId)?.name||"Employee"):"Employee performance correction";
+  const type=correction.sourceType==="delay"?"Delivery delay":correction.sourceType==="attendance"?"Attendance correction":"Quality issue";
+  const names=(correction.employeeIds||[]).map(id=>profiles.find(p=>p.employeeId===id)?.name||id).join(", ");
+  const done=(correction.approvedEmployeeIds||[]).length,total=(correction.employeeIds||[]).length;
+  const pending=correction.status==="Pending management approval";
+  const action=pending?'<button type="button" data-review-correction="'+esc(correction.id)+'">Review correction ('+done+'/'+total+')</button>':"";
+  const state=pending?"Pending management approval · "+done+"/"+total+" employees revised":"Approved · Award review required";
+  return '<article class="person"><div class="person-info"><strong>'+esc(correction.performanceMonth)+' · '+esc(type)+' · '+esc(subject)+'</strong><small>Employees: '+esc(names||"None recorded")+'</small><small>'+esc(correction.reason||"No management remarks")+'</small><small>'+esc(state)+'</small></div>'+action+'</article>';
+ }).join("");
+}
+async function openCorrectionReview(correctionId){
+ const correction=corrections.find(x=>x.id===correctionId);if(!correction||correction.status!=="Pending management approval")return;
+ $("performanceMonth").value=correction.performanceMonth;await loadMonthData();
+ selectedCorrection=corrections.find(x=>x.id===correctionId)||correction;
+ const names=(selectedCorrection.employeeIds||[]).map(id=>profiles.find(p=>p.employeeId===id)?.name||id);
+ const approved=new Set(selectedCorrection.approvedEmployeeIds||[]);
+ const remaining=names.filter((name,index)=>!approved.has(selectedCorrection.employeeIds[index]));
+ $("correctionReviewContext").textContent=selectedCorrection.performanceMonth+" · "+(selectedCorrection.sourceType||"quality")+" correction · "+(selectedCorrection.reason||"");
+ $("correctionProgress").textContent="Employees: "+names.join(", ")+" · Approved: "+approved.size+" / "+names.length+" · Next: "+(remaining[0]||"All employees complete");
+ $("correctionReviewRemarks").value="";
+ const canReject=approved.size===0;
+ $("rejectCorrectionBtn").disabled=!canReject;
+ $("approveCorrectionStepBtn").disabled=remaining.length===0;
+ clearStatus("correctionReviewStatus");
+ $("correctionReviewEditor").classList.remove("hidden");
+ $("correctionReviewEditor").scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function approveCorrectionStep(){
+ const correction=selectedCorrection;if(!correction)return;
+ const remarks=$("correctionReviewRemarks").value.trim();
+ if(!remarks){status("correctionReviewStatus","Management approval remarks are required.","error");return}
+ const correctionRef=correctionsRef.doc(correction.id),correctionSnap=await correctionRef.get();
+ if(!correctionSnap.exists||correctionSnap.data().status!=="Pending management approval"){status("correctionReviewStatus","This correction is no longer pending.","error");return}
+ const currentCorrection={id:correction.id,...correctionSnap.data()};
+ const approvedIds=currentCorrection.approvedEmployeeIds||[];
+ const employeeId=(currentCorrection.employeeIds||[]).find(id=>!approvedIds.includes(id));
+ if(!employeeId){status("correctionReviewStatus","All employees in this correction have already been processed.","error");return}
+ const base=latestPerformanceFor(employeeId);
+ if(!base||base.approvedSnapshot!==true){status("correctionReviewStatus","The original approved monthly performance snapshot for this employee was not found.","error");return}
+ const profile=profiles.find(p=>p.employeeId===employeeId);if(!profile){status("correctionReviewStatus","Employee profile not found.","error");return}
+ const month=currentCorrection.performanceMonth,sourceType=currentCorrection.sourceType||"quality";
+ const sourceId=currentCorrection.sourceRecordId||currentCorrection.qualityIssueId||currentCorrection.delayJobRecordId;
+ const batch=db.batch(),now=firebase.firestore.FieldValue.serverTimestamp();
+ const performanceAudit=auditRef.doc(),profileAudit=auditRef.doc(),correctionAudit=auditRef.doc();
+ let delayValues=Array.isArray(base.delayAttributions)?base.delayAttributions.slice():[];
+ let qualityValues=Array.isArray(base.qualityAttributions)?base.qualityAttributions.slice():[];
+ let attendanceSnapshot=Object.assign({},base.attendanceSnapshot||{});
+ let attendanceForScore=attendanceSnapshot;
+ let sourceDescription="";
+ if(sourceType==="quality"){
+  const sourceRef=qualityRef.doc(sourceId),sourceSnap=await sourceRef.get();
+  if(!sourceSnap.exists)throw new Error("The quality issue record no longer exists.");
+  const issue=sourceSnap.data(),sourceAudit=auditRef.doc();
+  let matched=0;
+  const updatedAttributions=(issue.attributions||[]).map(a=>{
+   if(a.employeeId!==employeeId)return a;
+   matched++;return {...a,approved:true};
+  });
+  if(!matched)throw new Error("No verified quality attribution exists for this employee.");
+  const newValues=updatedAttributions.filter(a=>a.employeeId===employeeId).map(a=>({...a,jobId:a.jobId||issue.sourceVehicleId,jobRecordId:a.jobRecordId||issue.sourceVehicleId,verified:true,approved:true}));
+  qualityValues=[...qualityValues,...newValues];
+  const remaining=(currentCorrection.employeeIds||[]).filter(id=>id!==employeeId&&!approvedIds.includes(id));
+  const finalStep=remaining.length===0;
+  const update={attributions:updatedAttributions,pendingScoreCorrection:!finalStep,
+   correctionStatus:finalStep?"Approved":"Pending management approval",correctionApprovedAt:finalStep?now:issue.correctionApprovedAt||null,
+   correctionApprovedBy:finalStep?user.uid:issue.correctionApprovedBy||null,lastAuditId:sourceAudit.id};
+  batch.update(sourceRef,update);
+  batch.set(sourceAudit,{targetCollection:"employeeQualityIssues",targetId:sourceId,action:"quality-score-correction-approved",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:issue,after:update});
+  sourceDescription="Quality issue "+sourceId;
+ }else if(sourceType==="delay"){
+  const jobId=currentCorrection.delayJobRecordId||sourceId,jobRef=jobRecordsRef.doc(jobId),jobSnap=await jobRef.get();
+  if(!jobSnap.exists)throw new Error("The delivered job snapshot no longer exists.");
+  const job=jobSnap.data(),delayDoc=delayAttributions.find(a=>a.jobRecordId===jobId&&a.employeeId===employeeId);
+  if(!delayDoc)throw new Error("The employee delay attribution record was not found.");
+  const delayRefDoc=delayRef.doc(delayDoc.id),delayAudit=auditRef.doc(),jobAudit=auditRef.doc();
+  const delayUpdate={approved:true,lastAuditId:delayAudit.id,correctionApprovedAt:now,correctionApprovedBy:user.uid};
+  batch.update(delayRefDoc,delayUpdate);
+  batch.set(delayAudit,{targetCollection:"employeeDelayAttributions",targetId:delayDoc.id,action:"delay-score-correction-approved",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:delayDoc,after:delayUpdate});
+  delayValues=[...delayValues,{...delayDoc,...delayUpdate}];
+  const approvedForJob=[...new Set([...(job.delayAssessment?.approvedEmployeeIds||[]),employeeId])];
+  const remaining=(currentCorrection.employeeIds||[]).filter(id=>!approvedForJob.includes(id));
+  const finalStep=remaining.length===0;
+  const assessment={...(job.delayAssessment||{}),approvedEmployeeIds:approvedForJob,pendingScoreCorrection:!finalStep,
+   correctionStatus:finalStep?"Approved":"Pending management approval",correctionApprovedAt:finalStep?now:job.delayAssessment?.correctionApprovedAt||null,
+   correctionApprovedBy:finalStep?user.uid:job.delayAssessment?.correctionApprovedBy||null};
+  const jobUpdate={delayAssessment:assessment,lastAuditId:jobAudit.id,updatedAt:now,updatedBy:user.uid};
+  batch.update(jobRef,jobUpdate);
+  batch.set(jobAudit,{targetCollection:"employeeJobRecords",targetId:jobId,action:"delay-score-correction-approved",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:job.delayAssessment||null,after:jobUpdate});
+  sourceDescription="Delivery job "+jobId;
+ }else if(sourceType==="attendance"){
+  const absenceRef=unauthorizedRef.doc(sourceId),absenceSnap=await absenceRef.get();
+  if(!absenceSnap.exists)throw new Error("The unauthorized absence record no longer exists.");
+  const absence=absenceSnap.data(),absenceAudit=auditRef.doc();
+  const absenceUpdate={approvedForScoring:true,pendingScoreCorrection:false,correctionStatus:"Approved",
+   correctionApprovedAt:now,correctionApprovedBy:user.uid,lastAuditId:absenceAudit.id,updatedAt:now,updatedBy:user.uid};
+  batch.update(absenceRef,absenceUpdate);
+  batch.set(absenceAudit,{targetCollection:"employeeUnauthorizedLeave",targetId:sourceId,action:"absence-score-correction-approved",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:absence,after:absenceUpdate});
+  const dates=[...new Set([...(attendanceSnapshot.unauthorizedAbsenceDates||[]),absence.date])].sort();
+  const parts=monthParts(month);
+  const calculated=EmployeeManagementEngine.calculateAttendance({year:parts.year,month:parts.month,
+   offDates:attendanceSnapshot.offDates||[],approvedLeaveDates:attendanceSnapshot.approvedLeaveDates||[],
+   unauthorizedAbsenceDates:dates,lateArrivals:Number(attendanceSnapshot.lateArrivals||0),
+   standardDailyHours:Number(attendanceSnapshot.standardDailyHours||base.standardDailyHoursSnapshot||8)});
+  attendanceSnapshot={...attendanceSnapshot,...calculated,unauthorizedAbsenceDates:dates};
+  attendanceForScore=calculated;sourceDescription="Unauthorized absence "+sourceId;
+ }else{throw new Error("Unsupported correction type: "+sourceType)}
+ const score=EmployeeManagementEngine.calculateMonthlyScore({
+  hoursSold:attendanceSnapshot.hoursSold,actualHoursWorked:attendanceSnapshot.actualHoursWorked,
+  availableHours:attendanceSnapshot.availableHours,attendance:attendanceForScore,eligibleJobs:base.eligibleJobs||[],
+  delayAttributions:delayValues,qualityAttributions:qualityValues,weights:base.weightsSnapshot||defaultWeights()
+ });
+ if(!score.complete)throw new Error("The revised score could not be completed: "+score.missing.join(", "));
+ const revisionNumber=(Number(base.revisionNumber)||1)+1;
+ const newPerformanceId=employeeId+"_"+month+"_r"+revisionNumber;
+ const newPerformanceRef=performanceRef.doc(newPerformanceId);
+ const existingRevision=await newPerformanceRef.get();
+ if(existingRevision.exists)throw new Error("This correction revision already exists. Refresh and inspect the latest record.");
+ const performanceRecord={employeeId:employeeId,performanceMonth:month,revisionNumber:revisionNumber,previousRevisionId:base.id,
+  correctionId:currentCorrection.id,correctionSourceType:sourceType,eligibleJobs:base.eligibleJobs||[],
+  delayAttributions:delayValues,qualityAttributions:qualityValues,attendanceSnapshot:attendanceSnapshot,
+  automaticMetrics:score.metrics,automaticPoints:score.points,automaticTotalScore:score.totalScore,
+  finalPoints:score.points,finalTotalScore:score.totalScore,managementAdjustments:base.managementAdjustments||[],
+  completionState:"Complete",status:"Approved (Corrected)",missing:[],weightsSnapshot:base.weightsSnapshot,
+  standardDailyHoursSnapshot:base.standardDailyHoursSnapshot,settingsSnapshot:base.settingsSnapshot,
+  approvedSnapshot:true,approvedAt:now,approvedBy:user.uid,awardType:base.awardType||null,awardReviewRequired:true,
+  createdAt:now,createdBy:user.uid,updatedAt:now,updatedBy:user.uid,lastAuditId:performanceAudit.id};
+ batch.set(newPerformanceRef,performanceRecord);
+ batch.set(performanceAudit,{targetCollection:"employeeMonthlyPerformance",targetId:newPerformanceId,action:"approved-month-performance-corrected",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:null,after:performanceRecord});
+ const profileRef=profilesRef.doc(employeeId),profileUpdate={latestApprovedMonthlyScore:score.totalScore,latestApprovedMonth:month,
+  updatedAt:now,updatedBy:user.uid,lastAuditId:profileAudit.id};
+ batch.update(profileRef,profileUpdate);
+ batch.set(profileAudit,{targetCollection:"employeeProfiles",targetId:employeeId,action:"latest-approved-score-corrected",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:{latestApprovedMonthlyScore:profile.latestApprovedMonthlyScore||null,
+   latestApprovedMonth:profile.latestApprovedMonth||null},after:profileUpdate});
+ const newApprovedIds=[...approvedIds,employeeId],allDone=newApprovedIds.length>=(currentCorrection.employeeIds||[]).length;
+ const newRevisionIds=[...(currentCorrection.revisedPerformanceIds||[]),newPerformanceId];
+ const correctionUpdate={approvedEmployeeIds:newApprovedIds,status:allDone?"Approved":"Pending management approval",
+  revisedPerformanceIds:newRevisionIds,awardReviewRequired:true,reviewRemarks:remarks,
+  reviewedAt:now,reviewedBy:user.uid,lastAuditId:correctionAudit.id};
+ batch.update(correctionRef,correctionUpdate);
+ batch.set(correctionAudit,{targetCollection:"employeeScoreCorrections",targetId:currentCorrection.id,
+  action:"score-correction-employee-approved",actorUid:user.uid,actorName:user.email||"Management",
+  timestamp:now,before:currentCorrection,after:correctionUpdate});
+ $("approveCorrectionStepBtn").disabled=true;
+ try{
+  await batch.commit();await loadData();await loadMonthData();
+  selectedCorrection=corrections.find(x=>x.id===currentCorrection.id)||null;
+  if(selectedCorrection&&selectedCorrection.status==="Pending management approval"){
+   const approved=new Set(selectedCorrection.approvedEmployeeIds||[]);
+   $("correctionProgress").textContent="Approved: "+approved.size+" / "+selectedCorrection.employeeIds.length+" · Remaining: "+selectedCorrection.employeeIds.filter(id=>!approved.has(id)).map(id=>profiles.find(p=>p.employeeId===id)?.name||id).join(", ");
+   $("correctionReviewRemarks").value="";
+   status("correctionReviewStatus","Revised score saved for "+(profile.name||employeeId)+". Continue with the next employee. "+sourceDescription,"success");
+   $("approveCorrectionStepBtn").disabled=false;
+  }else{
+   $("correctionReviewEditor").classList.add("hidden");selectedCorrection=null;
+   status("approvalStatus","Score correction approved and revised monthly score saved. Gold/Silver award review is still required because the ranking may have changed.","success");
+  }
+ }catch(err){status("correctionReviewStatus",err.message||"Unable to approve this score correction.","error");$("approveCorrectionStepBtn").disabled=false}
+}
+async function rejectScoreCorrection(){
+ const correction=selectedCorrection;if(!correction)return;
+ const remarks=$("correctionReviewRemarks").value.trim();
+ if(!remarks){status("correctionReviewStatus","Management rejection remarks are required.","error");return}
+ if((correction.approvedEmployeeIds||[]).length){status("correctionReviewStatus","This correction has already been applied to one or more employees. Complete the remaining employee revisions instead of rejecting it.","error");return}
+ const correctionRef=correctionsRef.doc(correction.id),correctionAudit=auditRef.doc(),sourceAudit=auditRef.doc(),now=firebase.firestore.FieldValue.serverTimestamp();
+ const batch=db.batch(),sourceId=correction.sourceRecordId||correction.qualityIssueId||correction.delayJobRecordId;
+ if(correction.sourceType==="quality"){
+  const ref=qualityRef.doc(sourceId),snap=await ref.get();if(!snap.exists)throw new Error("Quality issue not found.");
+  const update={pendingScoreCorrection:false,correctionStatus:"Rejected",correctionRejectedAt:now,correctionRejectedBy:user.uid,lastAuditId:sourceAudit.id};
+  batch.update(ref,update);
+  batch.set(sourceAudit,{targetCollection:"employeeQualityIssues",targetId:sourceId,action:"quality-score-correction-rejected",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:snap.data(),after:update});
+ }else if(correction.sourceType==="delay"){
+  const ref=jobRecordsRef.doc(correction.delayJobRecordId||sourceId),snap=await ref.get();if(!snap.exists)throw new Error("Delivered job snapshot not found.");
+  const update={delayAssessment:{...(snap.data().delayAssessment||{}),pendingScoreCorrection:false,correctionStatus:"Rejected",correctionRejectedAt:now,correctionRejectedBy:user.uid},
+   updatedAt:now,updatedBy:user.uid,lastAuditId:sourceAudit.id};
+  batch.update(ref,update);
+  batch.set(sourceAudit,{targetCollection:"employeeJobRecords",targetId:ref.id,action:"delay-score-correction-rejected",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:snap.data(),after:update});
+ }else if(correction.sourceType==="attendance"){
+  const ref=unauthorizedRef.doc(sourceId),snap=await ref.get();if(!snap.exists)throw new Error("Unauthorized absence record not found.");
+  const update={pendingScoreCorrection:false,correctionStatus:"Rejected",correctionRejectedAt:now,correctionRejectedBy:user.uid,
+   lastAuditId:sourceAudit.id,updatedAt:now,updatedBy:user.uid};
+  batch.update(ref,update);
+  batch.set(sourceAudit,{targetCollection:"employeeUnauthorizedLeave",targetId:sourceId,action:"absence-score-correction-rejected",
+   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:snap.data(),after:update});
+ }
+ const correctionUpdate={status:"Rejected",reviewRemarks:remarks,reviewedAt:now,reviewedBy:user.uid,lastAuditId:correctionAudit.id};
+ batch.update(correctionRef,correctionUpdate);
+ batch.set(correctionAudit,{targetCollection:"employeeScoreCorrections",targetId:correction.id,action:"score-correction-rejected",
+  actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:correction,after:correctionUpdate});
+ try{await batch.commit();$("correctionReviewEditor").classList.add("hidden");selectedCorrection=null;await loadData();await loadMonthData();
+  status("approvalStatus","Score correction rejected. The original approved score remains unchanged.","success")}
+ catch(err){status("correctionReviewStatus",err.message||"Unable to reject correction.","error")}
+}
+function renderQualityEmployees(selectedIds){
+ const selected=new Set(selectedIds||[]);
+ const target=$("qualityEmployeePicker");
+ if(!profiles.length){target.innerHTML='<p class="hint">Create employee profiles before assigning responsibility. No employee numbers or identities will be guessed.</p>';return}
+ target.innerHTML=profiles.slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""))).map(profile=>{
+  const cats=Array.isArray(profile.jobCategories)?profile.jobCategories:[];
+  const options=cats.map(category=>'<option value="'+esc(category)+'">'+esc(categoryLabel(category))+'</option>').join("");
+  return '<div class="quality-employee-row"><label><input type="checkbox" data-quality-employee value="'+esc(profile.employeeId)+'" '+(selected.has(profile.employeeId)?"checked":"")+'><span>'+esc(profile.name)+' · '+esc(profile.employeeNumber)+'</span></label><select data-quality-category>'+options+'</select></div>';
+ }).join("");
+}
+function toggleQualityEmployeePicker(){
+ const external=$("qualityResponsibility").value==="external-only";
+ $("qualityEmployeePicker").classList.toggle("hidden",external);
+ $("qualityExternalHint").textContent=external?"External-only issues receive zero employee weight and do not require an employee selection.":"Select every employee management confirms was responsible. Each selected employee receives the full responsibility weight; weights are not split.";
+}
+function openQualityReview(issue){
+ if(!issue||issue.status!=="Pending verification")return;
+ selectedQualityIssue=issue;
+ const month=String(issue.originalDeliveryDate||"").slice(0,7);
+ if(!/^\d{4}-\d{2}$/.test(month)){status("qualityManagementStatus","This issue has no valid original delivery date. Correct the Tracker delivery record before verification.","error");return}
+ $("qualityReviewContext").textContent=(issue.registration||"Vehicle")+" · "+(issue.jobCardNumber||"No job card")+" · "+(issue.issueCategory||"Quality concern")+" · Reported "+(issue.reportedAt||"");
+ $("qualityPerformanceMonth").value=month;
+ $("qualityResponsibility").value="employee-related";
+ $("qualityManagementRemarks").value="";
+ renderQualityEmployees([]);
+ toggleQualityEmployeePicker();
+ clearStatus("qualityReviewStatus");
+ $("qualityReviewEditor").classList.remove("hidden");
+ $("qualityReviewEditor").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function selectedQualityEmployees(){
+ return [...document.querySelectorAll("[data-quality-employee]:checked")].map(input=>{
+  const row=input.closest(".quality-employee-row");
+  const profile=profiles.find(p=>p.employeeId===input.value);
+  return profile?{profile:profile,jobCategory:row.querySelector("[data-quality-category]").value}:null;
+ }).filter(Boolean);
+}
+async function saveQualityDecision(decision){
+ const issue=selectedQualityIssue;
+ if(!issue)return;
+ const remarks=$("qualityManagementRemarks").value.trim();
+ if(!remarks){status("qualityReviewStatus","Management remarks are required for verification or rejection.","error");return}
+ const month=$("qualityPerformanceMonth").value;
+ if(!/^\d{4}-\d{2}$/.test(month)){status("qualityReviewStatus","The original delivery month is invalid.","error");return}
+ const classification=$("qualityResponsibility").value;
+ const selected=decision==="verify"&&classification!=="external-only"?selectedQualityEmployees():[];
+ if(decision==="verify"&&classification!=="external-only"&&!selected.length){status("qualityReviewStatus","Select at least one responsible employee, or classify the issue as external-only.","error");return}
+ const weight=classification==="employee-related"?1:classification==="mixed"?0.5:0;
+ const issueRef=qualityRef.doc(issue.id),cycleRef=cyclesRef.doc(month);
+ const issueAudit=auditRef.doc(),correctionRef=correctionsRef.doc(),correctionAudit=auditRef.doc();
+ const saveButtons=[$("verifyQualityBtn"),$("rejectQualityBtn")];saveButtons.forEach(b=>b.disabled=true);
+ status("qualityReviewStatus",decision==="verify"?"Checking month approval and saving verified responsibility…":"Saving rejection and audit history…");
+ try{
+  await db.runTransaction(async tx=>{
+   const reads=await Promise.all([tx.get(issueRef),tx.get(cycleRef)]);
+   const issueSnap=reads[0],cycleSnap=reads[1];
+   if(!issueSnap.exists)throw new Error("This quality issue no longer exists. Refresh the page.");
+   const current=issueSnap.data();
+   if(current.status!=="Pending verification")throw new Error("This issue has already been reviewed.");
+   const cycleStatus=cycleSnap.exists?cycleSnap.data().status:"Pending Inputs";
+   const approvedMonth=cycleStatus==="Approved"||cycleStatus==="Published";
+   let update;
+   if(decision==="verify"){
+    const attributions=selected.map(item=>({
+     jobId:issue.sourceVehicleId,jobRecordId:issue.sourceVehicleId,employeeId:item.profile.employeeId,employeeName:item.profile.name,
+     jobCategory:item.jobCategory,classification:classification,weight:weight,
+     verified:true,approved:!approvedMonth,managementRemarks:remarks
+    }));
+    const pendingCorrection=approvedMonth&&attributions.length>0;
+    update={
+     status:"Verified",jobRecordId:issue.sourceVehicleId,performanceMonth:month,attributions:attributions,
+     responsibilityClassification:classification,responsibilityWeight:weight,
+     verifiedAt:firebase.firestore.FieldValue.serverTimestamp(),verifiedBy:user.uid,
+     managementRemarks:remarks,pendingScoreCorrection:pendingCorrection,
+     correctionStatus:pendingCorrection?"Pending management approval":null,lastAuditId:issueAudit.id
+    };
+    if(pendingCorrection){
+     const correctionData={sourceType:"quality",sourceRecordId:issue.id,qualityIssueId:issue.id,performanceMonth:month,employeeIds:selected.map(x=>x.profile.employeeId),
+      reason:remarks,approvedEmployeeIds:[],revisedPerformanceIds:[],status:"Pending management approval",createdAt:firebase.firestore.FieldValue.serverTimestamp(),
+      createdBy:user.uid,lastAuditId:correctionAudit.id};
+     tx.set(correctionRef,correctionData);
+     tx.set(correctionAudit,{targetCollection:"employeeScoreCorrections",targetId:correctionRef.id,
+      action:"score-correction-requested",actorUid:user.uid,actorName:user.email||"Management",
+      timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:correctionData});
+    }
+   }else{
+    update={status:"Rejected",performanceMonth:month,attributions:[],responsibilityClassification:null,
+     responsibilityWeight:0,verifiedAt:firebase.firestore.FieldValue.serverTimestamp(),verifiedBy:user.uid,
+     managementRemarks:remarks,pendingScoreCorrection:false,correctionStatus:null,lastAuditId:issueAudit.id};
+   }
+   tx.update(issueRef,update);
+   tx.set(issueAudit,{targetCollection:"employeeQualityIssues",targetId:issue.id,
+    action:decision==="verify"?"quality-issue-verified":"quality-issue-rejected",
+    actorUid:user.uid,actorName:user.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),
+    before:current,after:update});
+
+  });
+  $("qualityReviewEditor").classList.add("hidden");selectedQualityIssue=null;
+  await loadData();
+  status("qualityManagementStatus",decision==="verify"?"Quality issue verified. "+(classification==="external-only"?"External-only: no employee score impact.": "Employee responsibility has been recorded."):"Quality issue rejected. It will not affect employee scores.", "success");
+ }catch(err){status("qualityReviewStatus",err.message||"Unable to save the management decision.","error")}
+ finally{saveButtons.forEach(b=>b.disabled=false)}
+}
+async function saveProfile(event){
+ event.preventDefault();
+ const input={employeeNumber:$("employeeNumber").value,name:$("employeeName").value,jobCategories:selectedCategories(),experienceBaseYears:Number($("experienceYears").value),experienceReferenceDate:$("experienceDate").value,wallVisibility:$("wallVisibility").checked,identityKeys:selectedRoster?.identityKeys||selectedProfile?.identityKeys||[]};
+ const validation=EmployeeManagementProfiles.validateProfile(input,profiles);
+ if(!validation.valid){status("formStatus",validation.errors.join(" "),"error");return}
+ const employeeId=selectedProfile?.employeeId||profilesRef.doc().id,now=new Date().toISOString(),actor=user;
+ const profileRef=profilesRef.doc(employeeId),numberKey=EmployeeManagementProfiles.employeeNumberDocumentId(input.employeeNumber),numberRef=numbersRef.doc(numberKey);
+ const oldNumberKey=selectedProfile?.employeeNumberKey||EmployeeManagementProfiles.employeeNumberDocumentId(selectedProfile?.employeeNumber||input.employeeNumber),oldNumberRef=numbersRef.doc(oldNumberKey);
+ const profileAuditDoc=auditRef.doc(),photoAuditDoc=photoData?auditRef.doc():null,oldProfile=selectedProfile||null;
+ const photoDocumentId=photoData?employeeId:(oldProfile?.photoDocumentId||null);
+ const record=EmployeeManagementProfiles.makeProfileRecord({...input,photoDocumentId,createdAt:oldProfile?.createdAt||now,createdBy:oldProfile?.createdBy||actor.uid,updatedBy:actor.uid,lastAuditId:profileAuditDoc.id},employeeId,now);
+ const before=oldProfile?{employeeNumber:oldProfile.employeeNumber,name:oldProfile.name,jobCategories:oldProfile.jobCategories,experienceBaseYears:oldProfile.experienceBaseYears,experienceReferenceDate:oldProfile.experienceReferenceDate,wallVisibility:oldProfile.wallVisibility}:null;
+ const after={employeeNumber:record.employeeNumber,name:record.name,jobCategories:record.jobCategories,experienceBaseYears:record.experienceBaseYears,experienceReferenceDate:record.experienceReferenceDate,wallVisibility:record.wallVisibility,photoDocumentId:record.photoDocumentId};
+ const audit={targetCollection:"employeeProfiles",targetId:employeeId,action:oldProfile?"profile-updated":"profile-created",actorUid:actor.uid,actorName:actor.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before,after};
+ const photoAudit=photoAuditDoc?{targetCollection:"employeeProfilePhotos",targetId:employeeId,action:"profile-photo-updated",actorUid:actor.uid,actorName:actor.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:{mimeType:photoData.mimeType,width:photoData.width,height:photoData.height,byteLength:photoData.byteLength}}:null;
+ $("saveProfileBtn").disabled=true;status("formStatus","Saving profile and audit history…");
+ try{
+  await db.runTransaction(async tx=>{
+   const results=await Promise.all([tx.get(profileRef),tx.get(numberRef)]);const profileSnap=results[0],numberSnap=results[1];
+   let oldNumberSnap=null;if(oldProfile&&oldNumberRef.path!==numberRef.path)oldNumberSnap=await tx.get(oldNumberRef);
+   if(oldProfile&&!profileSnap.exists)throw new Error("This profile no longer exists. Refresh the directory.");
+   if(!oldProfile&&profileSnap.exists)throw new Error("This employee profile ID is already in use.");
+   if(numberSnap.exists&&numberSnap.data().employeeId!==employeeId)throw new Error("That company employee number is already assigned.");
+   if(oldProfile&&oldNumberRef.path!==numberRef.path&&oldNumberSnap?.exists&&oldNumberSnap.data().employeeId===employeeId)tx.delete(oldNumberRef);
+   tx.set(numberRef,{employeeId,employeeNumber:record.employeeNumber,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+   tx.set(profileRef,record);tx.set(profileAuditDoc,audit);
+   if(photoData&&photoAuditDoc){
+    tx.set(photosRef.doc(employeeId),{employeeId,imageDataUrl:photoData.imageDataUrl,mimeType:photoData.mimeType,width:photoData.width,height:photoData.height,byteLength:photoData.byteLength,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:actor.uid,lastAuditId:photoAuditDoc.id});
+    tx.set(photoAuditDoc,photoAudit);
+   }
+  });
+  status("formStatus","Employee profile saved. Existing Tracker records were not modified.","success");await loadData();$("editorPanel").classList.add("hidden");
+ }catch(err){status("formStatus",err.message||"Could not save the employee profile.","error")}
+ finally{$("saveProfileBtn").disabled=false}
+}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginBtn").disabled=true;status("loginStatus","Signing in…");try{await auth.signInWithEmailAndPassword(OWNER_EMAIL,$("password").value)}catch(err){status("loginStatus",err.message,"error")}finally{$("loginBtn").disabled=false}});
+auth.onAuthStateChanged(async current=>{
+ if(!current){user=null;$("loginPanel").classList.remove("hidden");$("appPanel").classList.add("hidden");return}
+ if(String(current.email||"").toLowerCase()!==OWNER_EMAIL){await auth.signOut();status("loginStatus","This page is restricted to the Tracker owner account.","error");return}
+ user=current;$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");
+ try{
+  await loadData();
+  const previous=new Date();previous.setDate(1);previous.setMonth(previous.getMonth()-1);
+  const month=previous.getFullYear()+"-"+String(previous.getMonth()+1).padStart(2,"0");
+  $("performanceMonth").value=month;$("settingsEffectiveFrom").value=month;
+  await loadMonthData();
+ }catch(err){status("pageStatus",err.message,"error")}
+});
+$("rosterList").addEventListener("click",e=>{
+ const btn=e.target.closest("button[data-person]");if(!btn)return;
+ const entry=roster.find(x=>x.identityKey===btn.dataset.person);if(!entry)return;
+ const matches=profiles.filter(p=>(p.identityKeys||[]).some(k=>(entry.identityKeys||[]).includes(k)));
+ if(matches.length>1){status("pageStatus","More than one profile is linked to this Tracker identity. Resolve the duplicate links before editing.","error");return}
+ showEditor(entry,matches[0]||null);
+});
+  $("scoreCorrectionList").addEventListener("click",e=>{
+  const btn=e.target.closest("button[data-review-correction]");if(!btn)return;
+  openCorrectionReview(btn.dataset.reviewCorrection).catch(err=>status("approvalStatus",err.message,"error"));
+ });
+ $("approveCorrectionStepBtn").addEventListener("click",()=>approveCorrectionStep().catch(err=>status("correctionReviewStatus",err.message,"error")));
+ $("rejectCorrectionBtn").addEventListener("click",()=>rejectScoreCorrection().catch(err=>status("correctionReviewStatus",err.message,"error")));
+ $("correctionReviewClose").addEventListener("click",()=>$("correctionReviewEditor").classList.add("hidden"));
+ $("cancelCorrectionReviewBtn").addEventListener("click",()=>$("correctionReviewEditor").classList.add("hidden"));
+$("qualityManagementList").addEventListener("click",e=>{
+  const btn=e.target.closest("button[data-review-quality]");if(!btn)return;
+  const issue=qualityIssues.find(x=>x.id===btn.dataset.reviewQuality);openQualityReview(issue);
+ });
+ $("qualityResponsibility").addEventListener("change",toggleQualityEmployeePicker);
+ $("verifyQualityBtn").addEventListener("click",()=>saveQualityDecision("verify"));
+ $("rejectQualityBtn").addEventListener("click",()=>saveQualityDecision("reject"));
+ $("qualityReviewClose").addEventListener("click",()=>$("qualityReviewEditor").classList.add("hidden"));
+ $("cancelQualityReviewBtn").addEventListener("click",()=>$("qualityReviewEditor").classList.add("hidden"));
+ $("syncDeliveredJobsBtn").addEventListener("click",syncDeliveredJobs);
+ $("delayReviewList").addEventListener("click",e=>{
+  const btn=e.target.closest("button[data-review-delay]");if(!btn)return;
+  const job=jobRecords.find(x=>x.id===btn.dataset.reviewDelay);openDelayReview(job);
+ });
+ $("delayClassification").addEventListener("change",toggleDelayEmployees);
+ $("saveDelayReviewBtn").addEventListener("click",saveDelayAssessment);
+ $("delayReviewClose").addEventListener("click",()=>$("delayReviewEditor").classList.add("hidden"));
+ $("cancelDelayReviewBtn").addEventListener("click",()=>$("delayReviewEditor").classList.add("hidden"));
+ $("performanceMonth").addEventListener("change",()=>{ $("settingsEffectiveFrom").value=$("performanceMonth").value;loadMonthData().catch(err=>status("monthlyStatus",err.message,"error")); });
+ $("monthlyTableBody").addEventListener("input",markMonthlyInputsDirty);
+ $("monthlyTableBody").addEventListener("change",markMonthlyInputsDirty);
+ ["standardDailyHours","settingsEffectiveFrom","weightHoursSold","weightEfficiency","weightUtilisation","weightProductivity","weightAttendance","weightOnTime","weightQuality"].forEach(id=>{
+  $(id).addEventListener("input",()=>{settingsDirty=true;updateWeightsTotal();calculateMonthlyResults()});
+  $(id).addEventListener("change",()=>{settingsDirty=true;updateWeightsTotal();calculateMonthlyResults()});
+ });
+ $("saveSettingsBtn").addEventListener("click",saveScoringSettings);
+ $("saveMonthlyInputsBtn").addEventListener("click",saveMonthlyInputs);
+ $("approveMonthlyBtn").addEventListener("click",approveMonthlyResults);
+ $("publishMonthlyBtn").addEventListener("click",publishMonthlyResults);
+ $("addUnauthorizedAbsenceBtn").addEventListener("click",saveUnauthorizedAbsence);
+$("profileForm").addEventListener("submit",saveProfile);
+$("refreshBtn").addEventListener("click",()=>loadData().catch(err=>status("pageStatus",err.message,"error")));
+$("closeEditorBtn").addEventListener("click",()=>$("editorPanel").classList.add("hidden"));
+$("cancelProfileBtn").addEventListener("click",()=>$("editorPanel").classList.add("hidden"));
+})();
+</script></body></html>

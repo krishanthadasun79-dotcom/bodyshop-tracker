@@ -66,11 +66,54 @@ body{display:flex;flex-direction:column;background:#fff8fc}
 @media(max-width:760px){.brand small{display:none}.status{display:none}.top{padding:5px 8px}.top-right{gap:6px}.presentation-controls button{width:27px;height:27px}.slide-heading{flex-direction:column}.slide-current{max-width:100%;text-align:left}.slide-history{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-height:620px){.slide-heading{padding:9px 13px}.slide-dates{gap:6px}.slide-date{padding:7px 10px}.stage-step{padding:7px 9px}.slide-history{gap:5px}}
 
+
+/* Employee and recognition wall slides */
+.team-slide,.award-slide,.leave-slide{width:100%;height:100%;min-height:0;overflow:hidden;margin:auto}
+.team-slide{display:flex;flex-direction:column;gap:10px;background:#111821;color:#fff;padding:clamp(10px,1.5vw,24px);border-radius:12px}
+.team-slide h2{margin:0;font-size:clamp(18px,1.5vw,28px);letter-spacing:.08em;color:#fff}
+.team-slide .team-subtitle{font-size:clamp(9px,.65vw,13px);color:#cbd5e1}
+.team-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:clamp(6px,.7vw,12px)}
+.team-card{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;padding:7px 5px;border:1px solid #334155;border-radius:8px;background:linear-gradient(155deg,#1e293b,#111827);overflow:hidden}
+.team-photo-wrap{position:relative;width:100%;height:65%;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#293548;border-radius:5px}
+.team-photo{width:100%;height:100%;object-fit:cover;object-position:center top}
+.team-initial{font-size:clamp(28px,3vw,58px);font-weight:900;color:#e2e8f0}
+.employee-number-plate{position:absolute;right:4px;bottom:5px;padding:3px 6px;border-radius:3px;background:linear-gradient(135deg,#f8fafc,#94a3b8 35%,#fff 50%,#64748b 75%,#e2e8f0);color:#101827;text-shadow:0 1px 0 #fff,0 2px 2px #475569;font-weight:1000;font-size:clamp(9px,.75vw,15px);letter-spacing:.08em;box-shadow:0 2px 6px #0009}
+.team-name{font-size:clamp(10px,.85vw,16px);font-weight:900;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;color:#fff}
+.team-category,.team-experience{font-size:clamp(7px,.55vw,11px);text-align:center;color:#cbd5e1;line-height:1.2;max-width:100%;overflow:hidden}
+.award-slide{display:flex;align-items:center;justify-content:center;gap:clamp(20px,4vw,72px);padding:clamp(18px,3vw,52px);background:radial-gradient(circle at 75% 45%,#303744,#11151c 58%,#080a0e);color:#fff;position:relative}
+.award-slide.gold{--metal:#e9bd53;--glow:#f6cf73}
+.award-slide.silver{--metal:#cbd5e1;--glow:#e2e8f0}
+.award-photo-wrap{position:relative;width:38%;height:88%;max-height:760px;display:flex;align-items:center;justify-content:center;border:2px solid var(--metal);border-radius:14px;overflow:hidden;box-shadow:0 0 35px color-mix(in srgb,var(--glow) 35%,transparent)}
+.award-photo{width:100%;height:100%;object-fit:cover;object-position:center top}
+.award-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:clamp(8px,1.5vh,20px)}
+.award-kicker{font-size:clamp(12px,1.3vw,24px);font-weight:900;letter-spacing:.25em;color:var(--metal)}
+.award-name{font-size:clamp(34px,5vw,88px);font-weight:1000;line-height:.98;color:#fff;text-shadow:0 3px 0 #000,0 0 22px color-mix(in srgb,var(--glow) 30%,transparent)}
+.award-category{font-size:clamp(14px,1.7vw,28px);color:#cbd5e1}
+.award-score{font-size:clamp(22px,3vw,48px);font-weight:900;color:var(--metal)}
+.award-stars{font-size:clamp(15px,1.5vw,26px);color:var(--metal);letter-spacing:.2em}
+.award-star-orbit{position:absolute;right:5%;top:9%;font-size:clamp(30px,4vw,72px);color:var(--metal);animation:award-spin 12s linear infinite;text-shadow:0 0 18px var(--glow)}
+.award-number{font-size:clamp(12px,1.1vw,20px);color:#cbd5e1;letter-spacing:.18em}
+.award-video{width:100%;height:100%;object-fit:cover;object-position:center top}
+@keyframes award-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.leave-slide{display:flex;flex-direction:column;gap:8px;padding:clamp(8px,1.2vw,18px);background:#fff;color:#1f2937}
+.leave-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.leave-heading h2{margin:0;font-size:clamp(16px,1.3vw,25px);color:#8f174f}
+.leave-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:clamp(8px,.6vw,12px)}
+.legend-item{display:flex;align-items:center;gap:4px}
+.legend-dot{width:10px;height:10px;border-radius:2px}
+.leave-calendar{flex:1;min-height:0;display:grid;grid-template-columns:clamp(115px,10vw,185px) repeat(var(--leave-days,31),minmax(0,1fr));grid-template-rows:30px repeat(var(--leave-workers,14),minmax(0,1fr));border-top:1px solid #e2e8f0;border-left:1px solid #e2e8f0;overflow:hidden}
+.leave-calendar-cell{min-width:0;min-height:0;border-right:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:center;font-size:clamp(6px,.5vw,10px);font-weight:800}
+.leave-calendar-cell.name{justify-content:flex-start;padding:0 6px;background:#f8fafc;font-size:clamp(8px,.65vw,12px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.leave-calendar-cell.day{background:#d9f3df;color:#166534}
+.leave-calendar-cell.leave{background:#ffe0e0;color:#991b1b}
+.leave-calendar-cell.unauthorized{background:#dc2626;color:#fff}
+.leave-calendar-cell.off{background:#e5e7eb;color:#475569}
+@media(max-width:1000px){.team-grid{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));overflow:auto}.team-photo-wrap{height:58%}.award-photo-wrap{width:42%}}
 </style>
 </head>
 <body>
 <div class="top">
- <div class="brand"><strong>BODYSHOP TRACKER · WORKER AVAILABILITY</strong><small>Live read-only wall display</small></div>
+ <div class="brand"><strong>BODYSHOP TRACKER · TEAM & PERFORMANCE</strong><small>Live read-only wall display</small></div>
  <div class="top-right"><div class="presentation-controls" aria-label="Presentation controls">
 <button id="prevSlideBtn" type="button" aria-label="Previous slide" title="Previous slide">|◀</button><button id="playBtn" type="button" aria-label="Play" title="Play">▶</button><button id="pauseBtn" type="button" aria-label="Pause" title="Pause">Ⅱ</button><button id="stopBtn" type="button" aria-label="Stop" title="Stop">■</button><button id="nextSlideBtn" type="button" aria-label="Next slide" title="Next slide">▶|</button></div>
 <div id="monthLabel" class="month">Connecting…</div><div id="cloudStatus" class="status">Connecting to cloud…</div></div>
@@ -90,6 +133,7 @@ body{display:flex;flex-direction:column;background:#fff8fc}
 const firebaseConfig={apiKey:"AIzaSyBru-9Tx7JQkxmtHH2xsTh8sqxZU-OFXI8",authDomain:"bodyshop-tracker-eac50.firebaseapp.com",projectId:"bodyshop-tracker-eac50",storageBucket:"bodyshop-tracker-eac50.firebasestorage.app",messagingSenderId:"544192469113",appId:"1:544192469113:web:74aae9e58879d080dadca8",measurementId:"G-7WECPZWDXK"};
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore(),doc=db.collection("privateTracker").doc("ownerData");
+const employeeProfilesRef=db.collection("employeeProfiles"),employeePhotosRef=db.collection("employeeProfilePhotos"),employeeAwardsRef=db.collection("employeeAwards"),employeeCyclesRef=db.collection("employeeMonthlyCycles"),employeeUnauthorizedRef=db.collection("employeeUnauthorizedLeave");
 const OWNER_EMAIL="krishanthadasun79@gmail.com";
 const roles=[["Technicians","technician"],["Panel beaters","panelbeater"],["Painters","painter"],["Detailers","detailer"],["Tire change & Wheel alignment","tirealignment"]];
 const colors=['#2563eb','#0f9d78','#d97706','#a855f7','#db2777','#0891b2','#65a30d','#dc2626','#4f46e5','#c2410c','#0d9488','#9333ea','#be123c','#0369a1','#4d7c0f','#a16207','#7c3aed','#0284c7','#b45309','#15803d','#be185d','#a21caf','#047857','#c026d3','#ea580c','#1d4ed8','#0e7490','#9f1239','#166534','#6d28d9'];
@@ -133,7 +177,8 @@ function workerEvents(person){
 }
 const STAGE_ICON={"Waiting approval":"📝","Waiting Job card":"🗂️","Waiting Labor":"⏳","Tire change & Balance / Wheel alignment":"🛞","Mechanical repair in progress":"⚙️","Disassembling":"🪛","Panel Beating":"🔨","Preparation":"🧽","Painting":"🎨","Reassembly":"🔩","Detailing":"✨","Waiting for parts":"📦","QC":"✅","Job not done":"🚧","Delivered":"🚗"};
 const STAGE_WORKER_KEY={"Waiting approval":"technician","Waiting Job card":"technician","Waiting Labor":"technician","Tire change & Balance / Wheel alignment":"tirealignment","Mechanical repair in progress":"technician","Disassembling":"panelbeater","Panel Beating":"panelbeater","Panel beating":"panelbeater","Preparation":"painter","Painting":"painter","Reassembly":"panelbeater","Reassembling":"panelbeater","Detailing":"detailer","Waiting for parts":"technician","QC":"technician","Job not done":"technician","Delivered":"detailer"};
-let rotationTimer=null,rotationRunning=false,rotationPage="calendar",vehiclePageIndex=0;
+let rotationTimer=null,rotationRunning=false,rotationPage="calendar",vehiclePageIndex=0,currentSlideIndex=0;
+let employeeProfiles=[],employeePhotos={},employeeAwards=[],publishedCycle=null,employeeUnauthorized=[],employeeUnsubs=[];
 const CALENDAR_HOLD_MS=30000,VEHICLE_HOLD_MS=10000;
 const roleLabels={technician:"Technicians",panelbeater:"Panel beaters",painter:"Painters",detailer:"Detailers",tirealignment:"Tire change & Wheel alignment"};
 function dateLabel(value){const raw=dateOnly(value);if(!raw)return "—";const d=new Date(raw+"T00:00:00");return Number.isNaN(d.getTime())?raw:d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});}
@@ -148,26 +193,108 @@ function vehicleSlideMarkup(v,index,total){
 }
 function activeVehicles(){return vehicles.filter(v=>!completed(v.stage)).sort((a,b)=>(dateOnly(a.arrival)||"9999").localeCompare(dateOnly(b.arrival)||"9999")||String(a.registration||"").localeCompare(String(b.registration||"")));}
 function renderVehicleSlides(){const list=activeVehicles();if(!list.length){$("vehicleSlides").innerHTML='<section class="vehicle-slide"><div class="slide-heading"><div class="slide-reg">No ongoing vehicles</div><div class="slide-current">All jobs are completed</div></div></section>';return;}if(vehiclePageIndex>=list.length)vehiclePageIndex=0;$("vehicleSlides").innerHTML=list.map((v,i)=>vehicleSlideMarkup(v,i,list.length)).join("");}
-function showVehiclePage(index){const list=activeVehicles();if(!list.length){showCalendar();return;}vehiclePageIndex=((index%list.length)+list.length)%list.length;$("vehicleSlides").innerHTML=vehicleSlideMarkup(list[vehiclePageIndex],vehiclePageIndex,list.length);$("calendar").classList.add("presentation-hidden");$("vehicleSlides").classList.add("active");rotationPage="vehicle";}
-function showCalendar(){$("vehicleSlides").classList.remove("active");$("calendar").classList.remove("presentation-hidden");rotationPage="calendar";}
-function scheduleNext(){clearTimeout(rotationTimer);if(!rotationRunning)return;if(rotationPage==="calendar"){rotationTimer=setTimeout(()=>{if(!rotationRunning)return;showVehiclePage(0);scheduleNext();},CALENDAR_HOLD_MS);}else{rotationTimer=setTimeout(()=>{if(!rotationRunning)return;const list=activeVehicles();if(vehiclePageIndex+1<list.length){showVehiclePage(vehiclePageIndex+1);scheduleNext();}else{showCalendar();scheduleNext();}},VEHICLE_HOLD_MS);}}
-function playPresentation(){if(rotationRunning)return;rotationRunning=true;if(rotationPage==="vehicle"&&activeVehicles().length){scheduleNext();return;}showCalendar();scheduleNext();}
-function pausePresentation(){rotationRunning=false;clearTimeout(rotationTimer);rotationTimer=null;}
-function stopPresentation(){pausePresentation();vehiclePageIndex=0;showCalendar();}
-function moveSlide(direction){
- const list=activeVehicles();
- if(!list.length){showCalendar();return;}
- if(rotationPage==="calendar"){
-  if(direction>0)showVehiclePage(0);
-  else showVehiclePage(list.length-1);
- }else{
-  const next=vehiclePageIndex+direction;
-  if(next<0)showCalendar();
-  else if(next>=list.length)showCalendar();
-  else showVehiclePage(next);
- }
- if(rotationRunning)scheduleNext();
+function showVehiclePage(index){
+ const list=activeVehicles();if(!list.length){showCalendar();return;}
+ vehiclePageIndex=((index%list.length)+list.length)%list.length;
+ $("vehicleSlides").innerHTML=vehicleSlideMarkup(list[vehiclePageIndex],vehiclePageIndex,list.length);
+ $("calendar").classList.add("presentation-hidden");$("vehicleSlides").classList.add("active");rotationPage="vehicle";
 }
+function showCalendar(){
+ $("vehicleSlides").classList.remove("active");$("calendar").classList.remove("presentation-hidden");
+ rotationPage="calendar";$("monthLabel").textContent=$("monthLabel").dataset.calendarLabel||$("monthLabel").textContent;
+ $("workerCount").textContent=workerRoster().filter(p=>p.name.toLowerCase()!=="vinodha").length+" workers · 4-week rolling view";
+}
+function profileCategories(profile){return (profile.jobCategories||[]).map(key=>roleLabels[key]||key).join(" · ")}
+function profileExperience(profile){
+ let years=Math.max(0,Number(profile.experienceBaseYears)||0),raw=String(profile.experienceReferenceDate||"");
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(raw))return years;
+ const todayDate=new Date(),start=new Date(raw+"T00:00:00");
+ let completed=todayDate.getFullYear()-start.getFullYear();
+ const anniversary=new Date(todayDate.getFullYear(),start.getMonth(),start.getDate());
+ if(todayDate<anniversary)completed--;
+ return years+Math.max(0,completed);
+}
+function showTeamSlide(){
+ const people=employeeProfiles.filter(p=>p.wallVisibility!==false).sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
+ const cards=people.map(profile=>{
+  const photo=employeePhotos[profile.employeeId]?.imageDataUrl||"";
+  const image=photo?'<img class="team-photo" src="'+escapeHtml(photo)+'" alt="">':'<div class="team-initial">'+escapeHtml(String(profile.name||"?").slice(0,1).toUpperCase())+'</div>';
+  return '<article class="team-card"><div class="team-photo-wrap">'+image+'<div class="employee-number-plate">#'+escapeHtml(profile.employeeNumber||"—")+'</div></div><div class="team-name">'+escapeHtml(profile.name||"")+'</div><div class="team-category">'+escapeHtml(profileCategories(profile))+'</div><div class="team-experience">'+profileExperience(profile)+' years experience</div></article>';
+ }).join("");
+ $("vehicleSlides").innerHTML='<section class="team-slide"><h2>MEET THE TEAM</h2><div class="team-subtitle">ACCESS MOTORS · BODYSHOP TEAM</div><div class="team-grid">'+(cards||'<p>No employees are enabled for Meet the Team.</p>')+'</div></section>';
+ $("calendar").classList.add("presentation-hidden");$("vehicleSlides").classList.add("active");rotationPage="team";
+ $("monthLabel").textContent="MEET THE TEAM";$("workerCount").textContent=people.length+" employees shown";
+}
+function showAwardSlide(type){
+ const key=type.toLowerCase(),winnerId=publishedCycle?.[key+"Winner"];
+ const award=employeeAwards.find(a=>a.performanceMonth===publishedCycle?.performanceMonth&&a.awardType===type&&a.employeeId===winnerId);
+ const profile=employeeProfiles.find(p=>p.employeeId===winnerId);
+ if(!publishedCycle||!winnerId||!profile||!award){
+  $("vehicleSlides").innerHTML='<section class="award-slide '+key+'"><div class="award-copy"><div class="award-kicker">PLAYER OF THE MONTH · '+type.toUpperCase()+'</div><div class="award-name">No published '+type+' winner</div><div class="award-category">Monthly results will appear here after management approval and publication.</div></div></section>';
+ }else{
+  const photo=employeePhotos[profile.employeeId]?.imageDataUrl||"";
+  const animation=String(profile.animationUrl||"");
+  const media=animation?'<video id="awardAnimation" class="award-video" autoplay muted playsinline preload="auto" poster="'+escapeHtml(photo)+'" src="'+escapeHtml(animation)+'"></video>':
+   photo?'<img class="award-photo" src="'+escapeHtml(photo)+'" alt="">':'<div class="team-initial">'+escapeHtml(String(profile.name||"?").slice(0,1).toUpperCase())+'</div>';
+  const stars=type==="Gold"?Number(profile.cumulativeGoldStars||0):Number(profile.cumulativeSilverStars||0);
+  $("vehicleSlides").innerHTML='<section class="award-slide '+key+'"><div class="award-photo-wrap">'+media+'<div class="employee-number-plate">#'+escapeHtml(profile.employeeNumber||"—")+'</div></div><div class="award-copy"><div class="award-kicker">PLAYER OF THE MONTH · '+type.toUpperCase()+'</div><div class="award-name">'+escapeHtml(profile.name||"")+'</div><div class="award-category">'+escapeHtml(profileCategories(profile))+'</div><div class="award-score">'+Number(award.score||0).toFixed(2)+' / 100</div><div class="award-stars">'+(type==="Gold"?"GOLD":"SILVER")+' STARS · '+stars+'</div><div class="award-number">EMPLOYEE NO. '+escapeHtml(profile.employeeNumber||"—")+'</div><div class="award-number">PERFORMANCE MONTH · '+escapeHtml(publishedCycle.performanceMonth)+'</div></div><div class="award-star-orbit">★</div></section>';
+  const video=$("awardAnimation");if(video){video.currentTime=0;const play=video.play();if(play&&play.catch)play.catch(()=>{});}
+ }
+ $("calendar").classList.add("presentation-hidden");$("vehicleSlides").classList.add("active");rotationPage=key;
+ $("monthLabel").textContent=type.toUpperCase()+" PLAYER";$("workerCount").textContent=publishedCycle?.performanceMonth||"No published month";
+}
+function showGoldSlide(){showAwardSlide("Gold")}
+function showSilverSlide(){showAwardSlide("Silver")}
+function profileDayStatus(profile,date){
+ const unauthorized=employeeUnauthorized.some(x=>x.employeeId===profile.employeeId&&x.date===date&&x.status!=="Voided");
+ if(unauthorized)return "unauthorized";
+ const states=(profile.identityKeys||[]).map(key=>{const split=key.indexOf("|");return split<0?"":leaveStatus(key.slice(0,split),key.slice(split+1),date)});
+ if(states.includes("LEAVE"))return "leave";
+ if(states.includes("OFF"))return "off";
+ return "day";
+}
+function showLeaveSlide(){
+ const now=new Date(),year=now.getFullYear(),month=now.getMonth()+1,days=new Date(year,month,0).getDate();
+ const monthKey=year+"-"+pad(month),people=employeeProfiles.slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
+ const headers=Array.from({length:days},(_,i)=>'<div class="leave-calendar-cell">'+(i+1)+'</div>').join("");
+ const rows=people.map(profile=>{
+  const name='<div class="leave-calendar-cell name">'+escapeHtml(profile.name||"")+'</div>';
+  const cells=Array.from({length:days},(_,i)=>{
+   const date=monthKey+"-"+pad(i+1),state=profileDayStatus(profile,date),label=state==="unauthorized"?"A":state==="leave"?"L":state==="off"?"OFF":"";
+   return '<div class="leave-calendar-cell '+state+'" title="'+escapeHtml(profile.name+" · "+date+" · "+state)+'">'+label+'</div>';
+  }).join("");
+  return name+cells;
+ }).join("");
+ $("vehicleSlides").innerHTML='<section class="leave-slide"><div class="leave-heading"><h2>EMPLOYEE LEAVE CALENDAR · '+new Date(year,month-1,1).toLocaleDateString(undefined,{month:"long",year:"numeric"}).toUpperCase()+'</h2><div class="leave-legend"><span class="legend-item"><i class="legend-dot" style="background:#d9f3df"></i>Working</span><span class="legend-item"><i class="legend-dot" style="background:#ffe0e0"></i>Approved leave</span><span class="legend-item"><i class="legend-dot" style="background:#dc2626"></i>Unauthorized</span><span class="legend-item"><i class="legend-dot" style="background:#e5e7eb"></i>OFF</span></div></div><div class="leave-calendar" style="--leave-days:'+days+';--leave-workers:'+Math.max(people.length,1)+'"><div class="leave-calendar-cell name">EMPLOYEE / DAY</div>'+headers+rows+'</div></section>';
+ $("calendar").classList.add("presentation-hidden");$("vehicleSlides").classList.add("active");rotationPage="leave";
+ $("monthLabel").textContent=monthKey;$("workerCount").textContent=people.length+" employees · "+days+" days";
+}
+function slideSequence(){
+ const sequence=[{type:"calendar"}];
+ activeVehicles().forEach((v,index)=>sequence.push({type:"vehicle",index:index}));
+ sequence.push({type:"team"},{type:"gold"},{type:"silver"},{type:"leave"});
+ return sequence;
+}
+function showSlideIndex(index){
+ const sequence=slideSequence();currentSlideIndex=((index%sequence.length)+sequence.length)%sequence.length;
+ const slide=sequence[currentSlideIndex];
+ if(slide.type==="calendar")showCalendar();
+ else if(slide.type==="vehicle")showVehiclePage(slide.index);
+ else if(slide.type==="team")showTeamSlide();
+ else if(slide.type==="gold")showGoldSlide();
+ else if(slide.type==="silver")showSilverSlide();
+ else showLeaveSlide();
+}
+function scheduleNext(){
+ clearTimeout(rotationTimer);if(!rotationRunning)return;
+ const sequence=slideSequence(),slide=sequence[currentSlideIndex]||{type:"calendar"};
+ const hold=slide.type==="calendar"?CALENDAR_HOLD_MS:slide.type==="vehicle"?VEHICLE_HOLD_MS:slide.type==="leave"?20000:15000;
+ rotationTimer=setTimeout(()=>{showSlideIndex(currentSlideIndex+1);scheduleNext()},hold);
+}
+function playPresentation(){if(rotationRunning)return;rotationRunning=true;scheduleNext()}
+function pausePresentation(){rotationRunning=false;clearTimeout(rotationTimer);rotationTimer=null}
+function stopPresentation(){pausePresentation();showSlideIndex(0)}
+function moveSlide(direction){showSlideIndex(currentSlideIndex+direction);if(rotationRunning)scheduleNext()}
 $("prevSlideBtn").addEventListener("click",()=>moveSlide(-1));
 $("nextSlideBtn").addEventListener("click",()=>moveSlide(1));
 $("playBtn").addEventListener("click",playPresentation);$("pauseBtn").addEventListener("click",pausePresentation);$("stopBtn").addEventListener("click",stopPresentation);
@@ -178,7 +305,7 @@ function render(data){
  const days=28,endDate=new Date(startDate);endDate.setDate(endDate.getDate()+days-1);
  const monthLabel=d=>d.toLocaleDateString(undefined,{month:"long"}),startMonth=monthLabel(startDate),endMonth=monthLabel(endDate),startYear=startDate.getFullYear(),endYear=endDate.getFullYear();
  let heading;if(startMonth===endMonth&&startYear===endYear)heading=`${startMonth} ${startYear}`;else if(startYear===endYear)heading=`${startMonth} - ${endMonth} ${endYear}`;else heading=`${startMonth} ${startYear} - ${endMonth} ${endYear}`;
- $("monthLabel").textContent=heading;$("workerCount").textContent=`${roster.length} workers · 4-week rolling view`;
+ $("monthLabel").textContent=heading;$("monthLabel").dataset.calendarLabel=heading;$("workerCount").textContent=`${roster.length} workers · 4-week rolling view`;
  const calendar=$("calendar");calendar.style.setProperty("--days",days);calendar.style.setProperty("--workers",Math.max(roster.length,1));
  const dates=Array.from({length:days},(_,i)=>{const d=new Date(startDate);d.setDate(startDate.getDate()+i);return d;});
  const headers=dates.map(d=>{const wd=d.toLocaleDateString(undefined,{weekday:"short"}),monthStart=d.getDate()===1;return `<div class="day-head${monthStart?" month-start":""}"><small>${wd}</small><b>${d.getDate()}</b>${monthStart?`<em>${d.toLocaleDateString(undefined,{month:"short"})}</em>`:""}</div>`;}).join("");
@@ -193,7 +320,7 @@ function render(data){
  }).join("");
  calendar.style.gridTemplateRows=`34px repeat(${Math.max(roster.length,1)},minmax(0,1fr))`;
  calendar.innerHTML=`<div class="corner">WORKER / DATE</div>${headers}${body||'<div class="worker-cell">No workers found</div>'}`;
- renderVehicleSlides();if(rotationRunning&&rotationPage==="vehicle")showVehiclePage(vehiclePageIndex);else if(rotationPage==="calendar")showCalendar();
+ renderVehicleSlides();showSlideIndex(currentSlideIndex);if(rotationRunning)scheduleNext();
 }
 function showError(message){$("authError").textContent=message||""}
 $("authForm").addEventListener("submit",async e=>{
@@ -204,7 +331,8 @@ $("authForm").addEventListener("submit",async e=>{
 });
 auth.onAuthStateChanged(async user=>{
  if(unsubscribe){unsubscribe();unsubscribe=null}if(unsubscribeBookings){unsubscribeBookings();unsubscribeBookings=null}
- if(!user){$("authGate").classList.remove("hidden");$("cloudStatus").textContent="Sign in required";return}
+ employeeUnsubs.forEach(stop=>stop());employeeUnsubs=[];
+ if(!user){latestData=null;employeeProfiles=[];employeePhotos={};employeeAwards=[];publishedCycle=null;employeeUnauthorized=[];$("authGate").classList.remove("hidden");$("cloudStatus").textContent="Sign in required";return}
  if(user.email!==OWNER_EMAIL||!user.emailVerified){await auth.signOut();showError(user.emailVerified?"This account is not authorized.":"Verify the owner email before signing in.");return}
  $("authGate").classList.add("hidden");$("cloudStatus").textContent="Listening for live updates…";
  unsubscribe=doc.onSnapshot(snapshot=>{
@@ -216,6 +344,14 @@ auth.onAuthStateChanged(async user=>{
   if(latestData)render(latestData);
   $("cloudStatus").textContent="LIVE · Tracker + Bookings";
  },err=>{$("cloudStatus").textContent="Booking sync error";console.error(err)});
+ employeeUnsubs.push(employeeProfilesRef.onSnapshot(snapshot=>{employeeProfiles=snapshot.docs.map(d=>({employeeId:d.id,...d.data()}));if(latestData)render(latestData)},err=>console.error(err)));
+ employeeUnsubs.push(employeePhotosRef.onSnapshot(snapshot=>{employeePhotos={};snapshot.docs.forEach(d=>employeePhotos[d.id]=d.data());if(latestData)render(latestData)},err=>console.error(err)));
+ employeeUnsubs.push(employeeAwardsRef.onSnapshot(snapshot=>{employeeAwards=snapshot.docs.map(d=>({id:d.id,...d.data()}));if(latestData)render(latestData)},err=>console.error(err)));
+ employeeUnsubs.push(employeeCyclesRef.onSnapshot(snapshot=>{
+  const published=snapshot.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.status==="Published").sort((a,b)=>(b.publishedAt?.toMillis?.()||0)-(a.publishedAt?.toMillis?.()||0));
+  publishedCycle=published[0]||null;if(latestData)render(latestData);
+ },err=>console.error(err)));
+ employeeUnsubs.push(employeeUnauthorizedRef.onSnapshot(snapshot=>{employeeUnauthorized=snapshot.docs.map(d=>({id:d.id,...d.data()}));if(latestData)render(latestData)},err=>console.error(err)));
 });
 // Recalculate the rolling date window every minute so it advances automatically at midnight.
 setInterval(()=>{if(latestData)render(latestData)},60*1000);

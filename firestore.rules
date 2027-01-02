@@ -6,8 +6,507 @@ service cloud.firestore {
         && request.auth.token.email == "krishanthadasun79@gmail.com"
         && request.auth.token.email_verified == true;
     }
+
+    function isFrontDesk() {
+      return request.auth != null
+        && request.auth.uid in [
+          "ICBo0Yowmkghb28ZkKUiSgFlpZl1",
+          "zl8nrHOnDpWJf0FJcHW67jZK3ax1",
+          "0dvgXu6g4qSncyYGlfbBWz0z7ut1",
+          "OCvlNsZm1nXoXwVqmkntsjVcZDv2",
+          "5AKQnZQcTAZsJ7HX0rkctDs0Er82"
+        ];
+    }
     match /privateTracker/{document=**} {
       allow read, write: if isOwner();
+    }
+
+    match /frontOfficeBookings/{bookingId} {
+      allow read: if isOwner() || isFrontDesk();
+
+      allow create: if (isOwner() || isFrontDesk())
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdByUsername is string
+        && request.resource.data.reg is string
+        && request.resource.data.model is string
+        && request.resource.data.start is string
+        && request.resource.data.days is int
+        && request.resource.data.dates is list
+        && request.resource.data.workers is list
+        && request.resource.data.workerIds is list;
+
+      allow update: if isOwner() || (isFrontDesk()
+        && resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdByUsername == resource.data.createdByUsername
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.modifiedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'reg', 'model', 'start', 'days', 'dates', 'workers', 'workerIds',
+          'updatedAt', 'modifiedAt', 'modifiedBy', 'modifiedByUsername'
+        ]));
+
+      allow delete: if isOwner() || (isFrontDesk()
+        && resource.data.createdBy == request.auth.uid);
+    }
+
+    match /frontOfficeSystem/bookingLock {
+      allow read: if isOwner() || isFrontDesk();
+
+      allow create: if isOwner() || (isFrontDesk()
+        && request.resource.data.keys().hasOnly(['version', 'updatedAt', 'updatedBy'])
+        && request.resource.data.version is int
+        && request.resource.data.version == 1
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid);
+
+      allow update: if isOwner() || (isFrontDesk()
+        && request.resource.data.keys().hasOnly(['version', 'updatedAt', 'updatedBy'])
+        && request.resource.data.version is int
+        && request.resource.data.version == resource.data.version + 1
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid);
+
+      allow delete: if isOwner();
+    }
+
+    function isEmployeeMonthEditable(monthId) {
+      let cyclePath = /databases/$(database)/documents/employeeMonthlyCycles/$(monthId);
+      return !exists(cyclePath)
+        || (get(cyclePath).data.status != "Approved"
+          && get(cyclePath).data.status != "Published");
+    }
+
+    function employeeAuditActionAllowed(targetCollection, action) {
+      return (
+        targetCollection == "employeeProfiles"
+          && action in ["profile-created", "profile-updated", "approved-score-and-award-summary-updated", "latest-approved-score-corrected"]
+      ) || (
+        targetCollection == "employeeProfilePhotos"
+          && action == "profile-photo-updated"
+      ) || (
+        targetCollection == "employeeAttendanceRecords"
+          && action in ["attendance-inputs-created", "attendance-inputs-updated", "approved-month-performance-corrected"]
+      ) || (
+        targetCollection == "employeeMonthlyPerformance"
+          && action in ["monthly-performance-calculated", "monthly-performance-recalculated", "monthly-performance-approved", "approved-month-performance-corrected"]
+      ) || (
+        targetCollection == "employeeMonthlyCycles"
+          && action in ["monthly-cycle-created", "monthly-cycle-recalculated", "monthly-cycle-approved", "monthly-cycle-published"]
+      ) || (
+        targetCollection == "employeeScoringSettings"
+          && action == "scoring-settings-created"
+      ) || (
+        targetCollection == "employeeAwards"
+          && action == "monthly-award-created"
+      ) || (
+        targetCollection == "employeeQualityIssues"
+          && action in ["quality-issue-created", "quality-issue-updated", "quality-issue-verified", "quality-issue-rejected", "quality-score-correction-approved", "quality-score-correction-rejected"]
+      ) || (
+        targetCollection == "employeeJobRecords"
+          && action in ["job-snapshot-created", "delay-assessment-reviewed", "delay-score-correction-approved", "delay-score-correction-rejected"]
+      ) || (
+        targetCollection == "employeeDelayAttributions"
+          && action in ["delay-attribution-created", "delay-score-correction-approved"]
+      ) || (
+        targetCollection == "employeeScoreCorrections"
+          && action in ["score-correction-requested", "score-correction-employee-approved", "score-correction-rejected"]
+      ) || (
+        targetCollection == "employeeUnauthorizedLeave"
+          && action in ["unauthorized-absence-recorded", "absence-score-correction-approved", "absence-score-correction-rejected"]
+      );
+    }
+
+    function auditTargetMatches(targetCollection, targetId, auditId) {
+      // A getAfter() on a missing document fails closed, so a separate existsAfter()
+      // lookup is unnecessary and would consume another rules document access call.
+      return targetCollection == "employeeProfiles"
+        ? getAfter(/databases/$(database)/documents/employeeProfiles/$(targetId)).data.lastAuditId == auditId
+        : targetCollection == "employeeProfilePhotos"
+        ? getAfter(/databases/$(database)/documents/employeeProfilePhotos/$(targetId)).data.lastAuditId == auditId
+        : targetCollection == "employeeAttendanceRecords"
+        ? getAfter(/databases/$(database)/documents/employeeAttendanceRecords/$(targetId)).data.lastAuditId == auditId
+        : targetCollection == "employeeMonthlyPerformance"
+        ? getAfter(/databases/$(database)/documents/employeeMonthlyPerformance/$(targetId)).data.lastAuditId == auditId
+        : targetCollection == "employeeMonthlyCycles"
+        ? getAfter(/databases/$(database)/documents/employeeMonthlyCycles/$(targetId)).data.lastAuditId == auditId
+        : targetCollection == "employeeScoringSettings"
+        ? getAfter(/databases/$(database)/documents/employeeScoringSettings/$(targetId)).data.lastAuditId == auditId
+        : targetCollection == "employeeAwards"
+        ? getAfter(/databases/$(database)/documents/employeeAwards/$(targetId)).data.lastAuditId == auditId
+        : targetCollection == "employeeQualityIssues"
+        ? getAfter(/databases/$(database)/documents/employeeQualityIssues/$(targetId)).data.lastAuditId == auditId
+        : targetCollection == "employeeJobRecords"
+        ? getAfter(/databases/$(database)/documents/employeeJobRecords/$(targetId)).data.lastAuditId == auditId
+        : targetCollection == "employeeDelayAttributions"
+        ? getAfter(/databases/$(database)/documents/employeeDelayAttributions/$(targetId)).data.lastAuditId == auditId
+        : targetCollection == "employeeScoreCorrections"
+        ? getAfter(/databases/$(database)/documents/employeeScoreCorrections/$(targetId)).data.lastAuditId == auditId
+        : targetCollection == "employeeUnauthorizedLeave"
+        ? getAfter(/databases/$(database)/documents/employeeUnauthorizedLeave/$(targetId)).data.lastAuditId == auditId
+        : false;
+    }
+
+    function employeeAuditMatches(auditId, targetCollection, targetId) {
+      let audit = getAfter(/databases/$(database)/documents/employeeAuditLogs/$(auditId)).data;
+      return audit.targetCollection == targetCollection
+        && audit.targetId == targetId
+        && audit.actorUid == request.auth.uid
+        && employeeAuditActionAllowed(targetCollection, audit.action);
+    }
+
+    function hasEmployeeAudit(targetCollection, targetId) {
+      // Audit documents are create-only, so no pre-write exists() is needed.
+      return request.resource.data.lastAuditId is string
+        && employeeAuditMatches(request.resource.data.lastAuditId, targetCollection, targetId);
+    }
+
+    match /employeeProfiles/{employeeId} {
+      allow read: if isOwner();
+      allow create: if isOwner()
+        && request.resource.data.employeeId == employeeId
+        && request.resource.data.employeeNumber is string
+        && request.resource.data.employeeNumberKey is string
+        && existsAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey))
+        && getAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey)).data.employeeId == employeeId
+        && getAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey)).data.employeeNumber == request.resource.data.employeeNumber
+        && hasEmployeeAudit("employeeProfiles", employeeId);
+      allow update: if isOwner()
+        && resource.data.employeeId == employeeId
+        && request.resource.data.employeeId == employeeId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.employeeNumber is string
+        && request.resource.data.employeeNumberKey is string
+        && (
+          resource.data.employeeNumberKey == request.resource.data.employeeNumberKey
+            ? resource.data.employeeNumber == request.resource.data.employeeNumber
+            : existsAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey))
+              && getAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey)).data.employeeId == employeeId
+              && getAfter(/databases/$(database)/documents/employeeNumberIndex/$(request.resource.data.employeeNumberKey)).data.employeeNumber == request.resource.data.employeeNumber
+              && !existsAfter(/databases/$(database)/documents/employeeNumberIndex/$(resource.data.employeeNumberKey))
+        )
+        && hasEmployeeAudit("employeeProfiles", employeeId);
+      allow delete: if false;
+    }
+
+    match /employeeNumberIndex/{numberKey} {
+      allow read: if isOwner();
+      allow create: if isOwner()
+        && !exists(/databases/$(database)/documents/employeeNumberIndex/$(numberKey))
+        && request.resource.data.employeeId is string
+        && request.resource.data.employeeNumber is string
+        && existsAfter(/databases/$(database)/documents/employeeProfiles/$(request.resource.data.employeeId))
+        && getAfter(/databases/$(database)/documents/employeeProfiles/$(request.resource.data.employeeId)).data.employeeNumberKey == numberKey
+        && getAfter(/databases/$(database)/documents/employeeProfiles/$(request.resource.data.employeeId)).data.employeeNumber == request.resource.data.employeeNumber;
+      allow update: if isOwner()
+        && resource.data.employeeId == request.resource.data.employeeId
+        && request.resource.data.employeeId is string
+        && request.resource.data.employeeNumber is string
+        && existsAfter(/databases/$(database)/documents/employeeProfiles/$(request.resource.data.employeeId))
+        && getAfter(/databases/$(database)/documents/employeeProfiles/$(request.resource.data.employeeId)).data.employeeNumberKey == numberKey
+        && getAfter(/databases/$(database)/documents/employeeProfiles/$(request.resource.data.employeeId)).data.employeeNumber == request.resource.data.employeeNumber;
+      allow delete: if isOwner()
+        && exists(/databases/$(database)/documents/employeeProfiles/$(resource.data.employeeId))
+        && getAfter(/databases/$(database)/documents/employeeProfiles/$(resource.data.employeeId)).data.employeeNumberKey != numberKey;
+    }
+
+    match /employeeProfilePhotos/{employeeId} {
+      allow read: if isOwner();
+      allow create, update: if isOwner()
+        && request.resource.data.employeeId == employeeId
+        && request.resource.data.imageDataUrl is string
+        && request.resource.data.imageDataUrl.size() <= 650000
+        && hasEmployeeAudit("employeeProfilePhotos", employeeId);
+      allow delete: if false;
+    }
+
+    match /employeeAuditLogs/{auditId} {
+      allow read: if isOwner();
+      allow create: if (
+        isOwner()
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.targetCollection is string
+        && request.resource.data.targetId is string
+        && request.resource.data.action is string
+        && employeeAuditActionAllowed(request.resource.data.targetCollection, request.resource.data.action)
+        && auditTargetMatches(request.resource.data.targetCollection, request.resource.data.targetId, auditId)
+      ) || (
+        isFrontDesk()
+        && request.resource.data.keys().hasOnly([
+          "targetCollection", "targetId", "action", "actorUid", "actorName",
+          "timestamp", "before", "after"
+        ])
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.targetCollection == "employeeQualityIssues"
+        && request.resource.data.targetId is string
+        && request.resource.data.action in ["quality-issue-created", "quality-issue-updated"]
+        && getAfter(/databases/$(database)/documents/employeeQualityIssues/$(request.resource.data.targetId)).data.lastAuditId == auditId
+      );
+      allow update, delete: if false;
+    }
+
+    match /employeeJobRecords/{recordId} {
+      allow read: if isOwner();
+      allow create, update: if isOwner() && hasEmployeeAudit("employeeJobRecords", recordId);
+      allow delete: if false;
+    }
+
+    match /employeeDelayAttributions/{attributionId} {
+      allow read: if isOwner();
+      allow create, update: if isOwner() && hasEmployeeAudit("employeeDelayAttributions", attributionId);
+      allow delete: if false;
+    }
+
+    match /employeeQualityIssues/{issueId} {
+      allow read: if isOwner() || isFrontDesk();
+      allow create: if isOwner()
+        && hasEmployeeAudit("employeeQualityIssues", issueId)
+        || isFrontDesk()
+        && request.resource.data.keys().hasOnly([
+          "sourceVehicleId", "jobCardNumber", "registration", "originalDeliveryDate", "reportedAt",
+          "concernDate", "reporterName", "source", "description", "issueCategory",
+          "severity", "reworkRequired", "status", "createdAt", "createdBy",
+          "updatedAt", "updatedBy", "lastAuditId"
+        ])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.status == "Pending verification"
+        && request.resource.data.description is string
+        && request.resource.data.registration is string
+        && request.resource.data.jobCardNumber is string
+        && request.resource.data.sourceVehicleId is string
+        && request.resource.data.originalDeliveryDate is string
+        && request.resource.data.reportedAt is string
+        && request.resource.data.concernDate is string
+        && request.resource.data.reporterName is string
+        && request.resource.data.issueCategory is string
+        && request.resource.data.source in ["Customer", "Workshop inspection", "Other"]
+        && request.resource.data.severity in ["Low", "Medium", "High", "Critical"]
+        && request.resource.data.reworkRequired is bool
+        && hasEmployeeAudit("employeeQualityIssues", issueId);
+      allow update: if isOwner()
+        && hasEmployeeAudit("employeeQualityIssues", issueId)
+        || isFrontDesk()
+        && resource.data.status == "Pending verification"
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "sourceVehicleId", "jobCardNumber", "registration", "originalDeliveryDate", "reportedAt",
+          "concernDate", "reporterName", "source", "description", "issueCategory",
+          "severity", "reworkRequired", "updatedAt", "updatedBy", "lastAuditId"
+        ])
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.description is string
+        && request.resource.data.registration is string
+        && request.resource.data.jobCardNumber is string
+        && request.resource.data.sourceVehicleId is string
+        && request.resource.data.originalDeliveryDate is string
+        && request.resource.data.reportedAt is string
+        && request.resource.data.concernDate is string
+        && request.resource.data.reporterName is string
+        && request.resource.data.issueCategory is string
+        && request.resource.data.source in ["Customer", "Workshop inspection", "Other"]
+        && request.resource.data.severity in ["Low", "Medium", "High", "Critical"]
+        && request.resource.data.reworkRequired is bool
+        && hasEmployeeAudit("employeeQualityIssues", issueId);
+      allow delete: if false;
+    }
+
+    match /employeeAttendanceRecords/{recordId} {
+      allow read: if isOwner();
+      allow create, update: if isOwner()
+        && isEmployeeMonthEditable(request.resource.data.performanceMonth)
+        && hasEmployeeAudit("employeeAttendanceRecords", recordId);
+      allow delete: if false;
+    }
+
+    match /employeeUnauthorizedLeave/{absenceId} {
+      allow read: if isOwner();
+      allow create: if isOwner()
+        && hasEmployeeAudit("employeeUnauthorizedLeave", absenceId)
+        && (
+          isEmployeeMonthEditable(request.resource.data.performanceMonth)
+          || (request.resource.data.approvedForScoring == false
+            && request.resource.data.pendingScoreCorrection == true)
+        );
+      allow update: if isOwner()
+        && hasEmployeeAudit("employeeUnauthorizedLeave", absenceId)
+        && (
+          isEmployeeMonthEditable(request.resource.data.performanceMonth)
+          || (resource.data.pendingScoreCorrection == true
+            && request.resource.data.pendingScoreCorrection == false
+            && (
+              request.resource.data.approvedForScoring == true
+              || request.resource.data.approvedForScoring == resource.data.approvedForScoring
+            ))
+        );
+      allow delete: if false;
+    }
+
+    match /employeeMonthlyCycles/{monthId} {
+      allow read: if isOwner();
+      allow create: if isOwner()
+        && request.resource.data.status in ["Pending Inputs", "Ready for Review"]
+        && hasEmployeeAudit("employeeMonthlyCycles", monthId);
+      allow update: if isOwner()
+        && hasEmployeeAudit("employeeMonthlyCycles", monthId)
+        && (
+          (resource.data.status in ["Pending Inputs", "Ready for Review"]
+            && request.resource.data.status in ["Pending Inputs", "Ready for Review"]
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "status", "inputWindowStart", "inputWindowEnd", "weightsSnapshot",
+              "standardDailyHoursSnapshot", "settingsId", "thresholdsVersion",
+              "calculatedAt", "revisionNumber", "updatedAt", "updatedBy", "lastAuditId"
+            ]))
+          || (resource.data.status == "Ready for Review"
+            && request.resource.data.status == "Approved"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "status", "approvedAt", "approvedBy", "goldWinner", "silverWinner",
+              "approvedRanking", "updatedAt", "updatedBy", "lastAuditId"
+            ]))
+          || (resource.data.status == "Approved"
+            && request.resource.data.status == "Published"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "status", "publishedAt", "publishedBy", "updatedAt", "updatedBy", "lastAuditId"
+            ]))
+        );
+      allow delete: if false;
+    }
+
+    match /employeeMonthlyPerformance/{performanceId} {
+      allow read: if isOwner();
+      allow create: if isOwner()
+        && hasEmployeeAudit("employeeMonthlyPerformance", performanceId)
+        && (
+          (
+            isEmployeeMonthEditable(request.resource.data.performanceMonth)
+            && request.resource.data.get("approvedSnapshot", false) != true
+            && request.resource.data.get("status", "") != "Approved (Corrected)"
+          )
+          || (
+            request.resource.data.approvedSnapshot == true
+            && request.resource.data.status == "Approved (Corrected)"
+            && request.resource.data.employeeId is string
+            && request.resource.data.performanceMonth is string
+            && request.resource.data.correctionId is string
+            && request.resource.data.correctionSourceType is string
+            && request.resource.data.previousRevisionId is string
+            && request.resource.data.approvedBy == request.auth.uid
+            && request.resource.data.awardReviewRequired == true
+            && existsAfter(/databases/$(database)/documents/employeeScoreCorrections/$(request.resource.data.correctionId))
+            && getAfter(/databases/$(database)/documents/employeeScoreCorrections/$(request.resource.data.correctionId)).data.performanceMonth == request.resource.data.performanceMonth
+            && getAfter(/databases/$(database)/documents/employeeScoreCorrections/$(request.resource.data.correctionId)).data.sourceType == request.resource.data.correctionSourceType
+            && getAfter(/databases/$(database)/documents/employeeScoreCorrections/$(request.resource.data.correctionId)).data.status in ["Pending management approval", "Approved"]
+            && getAfter(/databases/$(database)/documents/employeeScoreCorrections/$(request.resource.data.correctionId)).data.employeeIds.hasAny([request.resource.data.employeeId])
+            && getAfter(/databases/$(database)/documents/employeeScoreCorrections/$(request.resource.data.correctionId)).data.approvedEmployeeIds.hasAny([request.resource.data.employeeId])
+            && getAfter(/databases/$(database)/documents/employeeScoreCorrections/$(request.resource.data.correctionId)).data.revisedPerformanceIds.hasAny([performanceId])
+            && exists(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.previousRevisionId))
+            && get(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.previousRevisionId)).data.approvedSnapshot == true
+            && get(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.previousRevisionId)).data.employeeId == request.resource.data.employeeId
+            && get(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.previousRevisionId)).data.performanceMonth == request.resource.data.performanceMonth
+            && request.resource.data.revisionNumber == get(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.previousRevisionId)).data.revisionNumber + 1
+          )
+        );
+      allow update: if isOwner()
+        && resource.data.approvedSnapshot != true
+        && isEmployeeMonthEditable(request.resource.data.performanceMonth)
+        && hasEmployeeAudit("employeeMonthlyPerformance", performanceId);
+      allow delete: if false;
+    }
+
+    match /employeeScoringSettings/{settingsId} {
+      allow read: if isOwner();
+      allow create: if isOwner() && hasEmployeeAudit("employeeScoringSettings", settingsId);
+      allow update, delete: if false;
+    }
+
+    match /employeeAwards/{awardId} {
+      allow read: if isOwner();
+      allow create: if isOwner()
+        && request.resource.data.employeeId is string
+        && request.resource.data.performanceMonth is string
+        && request.resource.data.awardType in ["Gold", "Silver"]
+        && request.resource.data.starValue == 1
+        && request.resource.data.createdBy == request.auth.uid
+        && awardId == request.resource.data.employeeId + "_" + request.resource.data.performanceMonth + "_" + request.resource.data.awardType
+        && existsAfter(/databases/$(database)/documents/employeeMonthlyCycles/$(request.resource.data.performanceMonth))
+        && getAfter(/databases/$(database)/documents/employeeMonthlyCycles/$(request.resource.data.performanceMonth)).data.status == "Approved"
+        && (
+          (request.resource.data.awardType == "Gold"
+            && getAfter(/databases/$(database)/documents/employeeMonthlyCycles/$(request.resource.data.performanceMonth)).data.goldWinner == request.resource.data.employeeId)
+          || (request.resource.data.awardType == "Silver"
+            && getAfter(/databases/$(database)/documents/employeeMonthlyCycles/$(request.resource.data.performanceMonth)).data.silverWinner == request.resource.data.employeeId)
+        )
+        && existsAfter(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.employeeId + "_" + request.resource.data.performanceMonth))
+        && getAfter(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.employeeId + "_" + request.resource.data.performanceMonth)).data.approvedSnapshot == true
+        && getAfter(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.employeeId + "_" + request.resource.data.performanceMonth)).data.awardType == request.resource.data.awardType
+        && getAfter(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.employeeId + "_" + request.resource.data.performanceMonth)).data.finalTotalScore == request.resource.data.score
+        && existsAfter(/databases/$(database)/documents/employeeProfiles/$(request.resource.data.employeeId))
+        && getAfter(/databases/$(database)/documents/employeeProfiles/$(request.resource.data.employeeId)).data.name == request.resource.data.employeeName
+        && getAfter(/databases/$(database)/documents/employeeProfiles/$(request.resource.data.employeeId)).data.jobCategories == request.resource.data.jobCategories
+        && hasEmployeeAudit("employeeAwards", awardId);
+      allow update, delete: if false;
+    }
+
+    match /employeeScoreCorrections/{correctionId} {
+      allow read: if isOwner();
+      allow create: if isOwner()
+        && request.resource.data.sourceType in ["quality", "delay", "attendance"]
+        && request.resource.data.performanceMonth is string
+        && request.resource.data.employeeIds is list
+        && request.resource.data.employeeIds.size() > 0
+        && request.resource.data.status == "Pending management approval"
+        && request.resource.data.createdBy == request.auth.uid
+        && hasEmployeeAudit("employeeScoreCorrections", correctionId);
+      allow update: if isOwner()
+        && resource.data.status == "Pending management approval"
+        && hasEmployeeAudit("employeeScoreCorrections", correctionId)
+        && (
+          (
+            request.resource.data.status in ["Pending management approval", "Approved"]
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "status", "approvedEmployeeIds", "revisedPerformanceIds", "awardReviewRequired",
+              "reviewRemarks", "reviewedAt", "reviewedBy", "lastAuditId"
+            ])
+            && request.resource.data.employeeIds == resource.data.employeeIds
+            && request.resource.data.performanceMonth == resource.data.performanceMonth
+            && request.resource.data.sourceType == resource.data.sourceType
+            && request.resource.data.sourceRecordId == resource.data.sourceRecordId
+            && request.resource.data.approvedEmployeeIds is list
+            && request.resource.data.approvedEmployeeIds.size()
+              == ("approvedEmployeeIds" in resource.data && resource.data.approvedEmployeeIds is list
+                ? resource.data.approvedEmployeeIds.size() + 1 : 1)
+            && request.resource.data.approvedEmployeeIds.hasAll(
+              ("approvedEmployeeIds" in resource.data && resource.data.approvedEmployeeIds is list
+                ? resource.data.approvedEmployeeIds : [])
+            )
+            && request.resource.data.approvedEmployeeIds.hasOnly(resource.data.employeeIds)
+            && request.resource.data.revisedPerformanceIds is list
+            && request.resource.data.revisedPerformanceIds.size()
+              == ("revisedPerformanceIds" in resource.data && resource.data.revisedPerformanceIds is list
+                ? resource.data.revisedPerformanceIds.size() + 1 : 1)
+            && request.resource.data.awardReviewRequired == true
+            && request.resource.data.reviewedBy == request.auth.uid
+            && (
+              (request.resource.data.status == "Pending management approval"
+                && request.resource.data.approvedEmployeeIds.size() < resource.data.employeeIds.size())
+              || (request.resource.data.status == "Approved"
+                && request.resource.data.approvedEmployeeIds.size() == resource.data.employeeIds.size())
+            )
+          )
+          || (
+            request.resource.data.status == "Rejected"
+            && (!(resource.data.approvedEmployeeIds is list)
+              || resource.data.approvedEmployeeIds.size() == 0)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "status", "reviewRemarks", "reviewedAt", "reviewedBy", "lastAuditId"
+            ])
+            && request.resource.data.employeeIds == resource.data.employeeIds
+            && request.resource.data.reviewedBy == request.auth.uid
+          )
+        );
+      allow delete: if false;
     }
   }
 }

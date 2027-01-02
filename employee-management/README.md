@@ -1,0 +1,75 @@
+# Employee Management development
+
+## Current files
+
+- `../employee-management.html` — owner-only profile administration page, linked from the Tracker Options screen.
+- `engine.js` — pure monthly KPI, attendance, responsibility-weighting and score calculation functions.
+- `profile-model.js` — roster identity reconciliation, legacy aliases, employee-number validation and anniversary-based experience.
+- `ENGINE_SPEC.md` — confirmed score model and implementation boundaries.
+- `DATA_MODEL.md` — proposed Firestore schema and access model.
+- `tests/` — automated calculation and profile-model tests.
+
+## Test locally
+
+From the repository root, with Node.js installed:
+
+```bash
+node --test employee-management/tests/*.test.js
+```
+
+The calculation and profile model do not require third-party packages.
+
+## Current profile page behaviour
+
+- Authenticates only the existing Tracker owner account.
+- Reads the existing Tracker roster and leave-independent employee directory data.
+- Displays the current 14 employees from the Tracker roster and lets management set up or edit profile records.
+- Requires a unique company employee number, one or more job categories, completed experience years, an experience reference date and an explicit Meet the Team visibility setting.
+- Keeps employee names linked to the Tracker roster.
+- Compresses profile images in the browser and stores them in a separate Firestore photo document; it does not use Firebase Storage.
+- Writes profile, employee-number index and audit records in one Firestore transaction.
+- Does not modify `privateTracker/ownerData`, vehicles, workers, leave/OFF dates, capacities or Front Office bookings.
+
+## Not yet enabled in production
+
+The new Firestore collections and rules are only represented in the development branch. No live collection or production rule has been created or changed. The page will not save profiles until the additive rules are reviewed and deployed.
+
+The repository currently has a Hosting configuration mismatch: `firebase.json` points to a `public/` directory, but the tracked repository contains the Tracker app at its root and no tracked `public/` directory. Resolve the actual deployment source before any Hosting deployment. Do not change the production configuration based on an assumption.
+
+## Front Office quality reporting
+
+The Front Office development branch adds a Quality tab to `public/index.html`:
+
+- Front Desk can report a concern against a vehicle currently marked Delivered in the Tracker.
+- The form snapshots the Tracker vehicle ID, job card, registration and original Delivered-stage date.
+- New reports remain Pending verification.
+- Front Desk can edit reporting details while the issue remains pending.
+- Front Desk cannot set the performance month, verify/reject an issue, assign employee responsibility or change scoring weights.
+- Each create/edit is written with a fresh append-only audit record in the same Firestore transaction.
+- The Tracker development rules restrict Front Desk writes to the reporting fields only. Management verification and attribution remain owner-only.
+
+The Front Office form does not write to `privateTracker/ownerData`, employee profiles, monthly scores or awards.
+
+## Management quality verification
+
+The owner-only Employee Management page now lists Front Office quality reports and supports:
+
+- Verifying or rejecting a pending issue with mandatory management remarks.
+- Setting the performance month from the original Delivered-stage date, not the complaint date.
+- Assigning one or more responsible employees and the applicable job category.
+- Applying the full 100% or 50% responsibility weight to each selected employee; the weight is never divided.
+- Recording external-only issues with zero employee attribution.
+- Creating an audited score-correction request when the original month is already Approved or Published. Those attributions remain excluded from scoring until the monthly revision workflow approves the correction.
+
+The correction request is intentionally not auto-approved and does not overwrite an approved monthly score. The approval action will be completed with the monthly performance revision workflow.
+
+## Delivered job snapshots and delay review
+
+The owner console can now sync successfully Delivered vehicles into immutable `employeeJobRecords` snapshots. Each snapshot stores the original expected delivery date/time, actual Delivered-stage date/time, original delivery month, employee assignments and delay-review status. Re-running sync does not overwrite existing snapshots.
+
+Late jobs require management classification as employee-related (100%), mixed (50%) or external-only (0%). Every selected responsible employee receives the full weight. A late job classified after its month is Approved or Published creates a pending score-correction request; the attribution remains excluded from scoring until that correction is approved. Jobs with no expected delivery date remain flagged for management resolution and are not silently treated as on-time.
+
+
+## Approved-month score corrections
+
+Management can review a pending quality, delivery-delay or attendance correction. Approval is applied one employee at a time, with mandatory remarks, and creates a new immutable approved monthly performance revision. The original approved performance record remains unchanged. Source records, correction progress, new score revisions and profile latest-score changes all receive audit entries. Completed corrections are flagged for a separate Gold/Silver award review; existing award stars are not silently changed.

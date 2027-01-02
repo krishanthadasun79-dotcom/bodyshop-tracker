@@ -1,0 +1,33 @@
+name: Employee Management unit tests
+
+on:
+  push:
+    branches:
+      - employee-management-development
+    paths:
+      - "employee-management/**"
+      - ".github/workflows/employee-management-tests.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "employee-management/**"
+      - ".github/workflows/employee-management-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  node-tests:
+    name: Calculation and profile model tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run Employee Management unit tests
+        run: node --test employee-management/tests/*.test.js
