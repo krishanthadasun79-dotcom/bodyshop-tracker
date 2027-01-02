@@ -77,3 +77,27 @@ The Front Office development branch uses `public/` and its application entry poi
 ## Stage 1 disposition
 
 **Architecture baseline documented; security review remains open.** No production configuration, production data, deployed rules or Hosting deployment has been changed. Do not proceed to production rollout. The hardening items above are prerequisites for closing the Stage 1 security gate.
+
+## Follow-up inspection — current development head
+
+**Latest inspected Tracker development head:** `e3497a25ebb07b1a90484ed285d1c2d9996e0511`  
+**PR #3:** open; base `main`; head `employee-management-development`; not merged.  
+**Front Office development head:** `07b71f9ae76b6f8552936f9987e91893a80cb076`.
+
+The original baseline above records the commit that was first inspected. This follow-up records the newer branch head and does not replace that historical baseline.
+
+### Additional findings from matching rules to actual UI writes
+
+1. **Employee-number transaction shape confirmed.** Profile save reads the profile and new index entry, optionally reads the old index entry, deletes the old index entry when the number changes, and writes the new index entry, profile and audit in one Firestore transaction. Any index hardening must support this exact atomic sequence. It must also prevent deleting an index entry while the matching profile still points to that number.
+2. **Monthly performance create is a real write path.** The UI creates or replaces the employee/month performance document during the monthly input save. The current create rule lacks the same month-editability guard used by update. This is a confirmed rule gap, not merely a theoretical concern.
+3. **Correction workflow is incremental.** When a correction affects multiple employees, the UI approves one employee revision at a time. The correction document remains Pending management approval while progress fields are updated, then becomes Approved after the final employee. Rejection is permitted only before any employee revision has been applied. A secure rule must model these exact transitions rather than simply permit a generic Pending → Approved/Rejected update.
+4. **Approval is a multi-document batch.** The UI approves employee performance snapshots, creates Gold/Silver award documents, updates employee profile award summaries and changes the monthly cycle to Approved in one batch. Rules must validate the related cycle, source performance and audit writes using post-transaction state where required.
+5. **Publication is a separate batch.** The UI changes only the cycle publication status and publication metadata, with an audit event. This supports a narrow Approved → Published field allowlist.
+6. **Audit action names are operation-specific.** The current UI uses distinct actions for profile creation/update, photo update, monthly input creation/recalculation, approval, publication, settings, job snapshots, delay reviews/attributions, quality reporting/verification, attendance and score corrections. The audit rule must validate these action families without blocking legitimate existing batches.
+7. **No repository package manifest was found at the root.** The existing pure model tests use Node's built-in `node:test`; this does not establish that Firestore Emulator tests are configured. The repository's tracked workflows and dependency files still need a targeted inventory before choosing a reproducible rules-test setup.
+
+### Implementation decision
+
+Do not patch Firestore rules by broadening access or by guessing at incomplete transaction schemas. The next safe step is to map every write path and its complete document shape, then implement narrowly scoped rule helpers and automated emulator tests together. In particular, retain immutable approved performance documents and correction revisions, enforce number-index/profile consistency, and verify award sources against approved cycle/performance records.
+
+**Stage 1 remains open.** No Firestore rules, application code, live data, Hosting configuration or production branch were changed during this follow-up inspection.
