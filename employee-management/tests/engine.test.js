@@ -196,3 +196,95 @@ test("weighted attribution accepts job record IDs and source vehicle IDs", () =>
   assert.equal(result.weightedJobs, 1.5);
   assert.equal(result.rate, 75);
 });
+
+test("Available Hours is recorded separately and never changes the three KPI denominators", () => {
+  const attendance = {
+    scheduledWorkingDays: 20,
+    attendanceIssueRate: 0,
+    hoursAttended: 200
+  };
+  const calculate = availableHours => engine.calculateMonthlyScore({
+    hoursSold: 80,
+    actualHoursWorked: 100,
+    availableHours,
+    attendance,
+    eligibleJobs: ["job-1"],
+    delayAttributions: [],
+    qualityAttributions: []
+  });
+  const lowAvailability = calculate(100);
+  const highAvailability = calculate(500);
+  assert.equal(lowAvailability.complete, true);
+  assert.deepEqual(
+    {
+      efficiency: lowAvailability.metrics.efficiency,
+      utilisation: lowAvailability.metrics.utilisation,
+      productivity: lowAvailability.metrics.productivity,
+      points: lowAvailability.points
+    },
+    {
+      efficiency: highAvailability.metrics.efficiency,
+      utilisation: highAvailability.metrics.utilisation,
+      productivity: highAvailability.metrics.productivity,
+      points: highAvailability.points
+    }
+  );
+  assert.equal(lowAvailability.metrics.efficiency, 80);
+  assert.equal(lowAvailability.metrics.utilisation, 50);
+  assert.equal(lowAvailability.metrics.productivity, 40);
+});
+
+test("delivery and quality issue scoring includes exact 50 and 75 percent boundaries", () => {
+  const jobs = Array.from({ length: 200 }, (_, index) => "boundary-job-" + index);
+  const resultAt = weightedCount => {
+    const attributions = jobs.slice(0, Math.floor(weightedCount)).map(jobId => ({
+      jobId, weight: 1, verified: true, approved: true
+    }));
+    if (weightedCount % 1) {
+      attributions.push({
+        jobId: jobs[Math.floor(weightedCount)],
+        weight: 0.5,
+        verified: true,
+        approved: true
+      });
+    }
+    const attendance = {
+      scheduledWorkingDays: 20,
+      attendanceIssueRate: 0,
+      hoursAttended: 160
+    };
+    return engine.calculateMonthlyScore({
+      hoursSold: 120,
+      actualHoursWorked: 160,
+      availableHours: 176,
+      attendance,
+      eligibleJobs: jobs,
+      delayAttributions: attributions,
+      qualityAttributions: attributions
+    });
+  };
+  assert.equal(resultAt(99).metrics.onTime.rate, 49.5);
+  assert.equal(resultAt(99).points.onTime, 10);
+  assert.equal(resultAt(100).metrics.onTime.rate, 50);
+  assert.equal(resultAt(100).points.onTime, 5);
+  assert.equal(resultAt(150).metrics.quality.rate, 75);
+  assert.equal(resultAt(150).points.quality, 5);
+  assert.equal(resultAt(151).metrics.quality.rate, 75.5);
+  assert.equal(resultAt(151).points.quality, 0);
+});
+
+test("February attendance counts leap days and ignores dates outside the selected month", () => {
+  const result = engine.calculateAttendance({
+    year: 2028,
+    month: 2,
+    offDates: ["2028-02-01", "2028-02-01", "2028-03-01"],
+    approvedLeaveDates: ["2028-02-02"],
+    unauthorizedAbsenceDates: ["2028-02-03", "2028-01-31"],
+    lateArrivals: 0
+  });
+  assert.equal(result.daysInMonth, 29);
+  assert.equal(result.scheduledWorkingDays, 27);
+  assert.equal(result.unauthorizedAbsenceDays, 1);
+  assert.equal(result.attendedDays, 26);
+  assert.equal(result.hoursAttended, 208);
+});
