@@ -388,6 +388,7 @@ async function loadData(){
  corrections=results[4].docs.map(d=>({id:d.id,...d.data()}));
  jobRecords=results[5].docs.map(d=>({id:d.id,...d.data()}));
  delayAttributions=results[6].docs.map(d=>({id:d.id,...d.data()}));
+ workersUnauthorizedMonth="";const workersMonthKey=$("workersOverviewMonth")?.value;if(workersMonthKey)await loadWorkersUnauthorizedForMonth(workersMonthKey);
  renderRoster();renderWorkersOverview();renderQualityIssues();renderCorrections();renderJobRecords();renderDelayReviews();
  status("pageStatus",roster.length+" current Tracker employees · "+profiles.length+" saved employee profiles. Worker availability and capacity edits use the Tracker revision-safe repository.","success");
  renderQualityManagementStatus();
