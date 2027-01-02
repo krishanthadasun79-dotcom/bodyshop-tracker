@@ -245,3 +245,20 @@ The complete Firestore Emulator suite has now passed on development commit `54ed
 The separate Employee Management calculation/profile model workflow also completed successfully on the same commit.
 
 **Stage 1 disposition:** the S1–S6 rule-hardening items now have implementation and Emulator validation evidence. Stage 1 is ready for a broader integration review, not production release. Remaining checks include a final end-to-end review of all current UI write paths against the rule allowlist, verification of Front Desk account permissions and wall read-only data access, and regression checks against the existing Tracker and Front Office applications. No production rules, live data, main branch, Hosting deployment, or PR merge has been changed.
+
+
+## Latest integration validation — 2 January 2027 (commit 5ffbd48)
+
+The latest development commit `5ffbd485d543ae52fe3f5cff2dd74409336bfcf8` completed both GitHub Actions workflows successfully:
+
+- **Firestore Emulator security suite: 39 passed, 0 failed.** This includes the Front Office booking permission regression coverage, all five Front Desk account identities, management access to the private Tracker owner document, and the existing Employee Management security cases.
+- **Employee Management unit suite: 24 passed, 0 failed.** This covers scoring boundaries, attendance denominator rules, external-only delay denominator treatment, quality deduplication, employee identity aliases, profile validation and experience anniversaries.
+- The latest commit is the current head of `employee-management-development`; PR #3 remains open and unmerged.
+
+### Dependency audit follow-up
+
+The Firestore Emulator workflow's `npm install` reported **20 dependency vulnerabilities (12 moderate, 7 high, 1 critical)** in the rules-test toolchain. The workflow still completed its 39 security tests successfully, but the dependency findings are not resolved by passing tests. The exact affected dependency paths and safe upgrade options must be identified before changing versions. Do not use a blanket `npm audit fix --force`; this toolchain is development/test-only and dependency upgrades must preserve the Emulator test environment. A committed lockfile and reproducible dependency resolution should also be considered as part of that review.
+
+### Remaining Stage 1 integration work
+
+These results validate the tested rules and pure model cases; they do not close every Stage 1 integration item. Continue with a complete UI-write-to-rules audit, read-only wall access review, and regression review of the existing Tracker and Front Office workflows. No production rules, live records, main branch, Hosting deployment or PR merge has been changed.
