@@ -320,3 +320,163 @@ test("publishing an approved cycle cannot alter its scoring snapshot", async () 
 
   await assertFails(batch.commit());
 });
+
+
+function correctionRecord(id, overrides = {}) {
+  return {
+    sourceType: "quality",
+    sourceRecordId: "quality-issue-1",
+    qualityIssueId: "quality-issue-1",
+    performanceMonth: "2026-12",
+    employeeIds: ["employee-1", "employee-2"],
+    reason: "Verified late customer concern",
+    status: "Pending management approval",
+    createdAt: "2027-01-02T05:00:00.000Z",
+    createdBy: "owner-uid",
+    lastAuditId: `audit-${id}`,
+    ...overrides
+  };
+}
+
+function correctionAudit(id, action, after) {
+  return {
+    targetCollection: "employeeScoreCorrections",
+    targetId: id,
+    action,
+    actorUid: "owner-uid",
+    actorName: "Management",
+    timestamp: "2027-01-02T06:00:00.000Z",
+    before: null,
+    after
+  };
+}
+
+async function seedCorrection(id, overrides = {}) {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "employeeScoreCorrections", id),
+      correctionRecord(id, overrides));
+  });
+}
+
+test("management can create a valid pending score correction with audit", async () => {
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const id = "correction-create-valid";
+  const record = correctionRecord(id);
+  const batch = writeBatch(db);
+  batch.set(doc(db, "employeeScoreCorrections", id), record);
+  batch.set(doc(db, "employeeAuditLogs", record.lastAuditId),
+    correctionAudit(id, "score-correction-requested", record));
+  await assertSucceeds(batch.commit());
+});
+
+test("management cannot create a correction with an invalid source type", async () => {
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const id = "correction-create-invalid";
+  const record = correctionRecord(id, { sourceType: "manual-override" });
+  const batch = writeBatch(db);
+  batch.set(doc(db, "employeeScoreCorrections", id), record);
+  batch.set(doc(db, "employeeAuditLogs", record.lastAuditId),
+    correctionAudit(id, "score-correction-requested", record));
+  await assertFails(batch.commit());
+});
+
+test("management can approve one employee at a time in a correction", async () => {
+  const id = "correction-step-one";
+  await seedCorrection(id);
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const auditId = "audit-correction-step-one";
+  const update = {
+    approvedEmployeeIds: ["employee-1"],
+    revisedPerformanceIds: ["employee-1_2026-12_revision_2"],
+    awardReviewRequired: true,
+    reviewRemarks: "Verified and approved for employee one.",
+    reviewedAt: "2027-01-02T06:00:00.000Z",
+    reviewedBy: "owner-uid",
+    lastAuditId: auditId
+  };
+  const batch = writeBatch(db);
+  batch.update(doc(db, "employeeScoreCorrections", id), update);
+  batch.set(doc(db, "employeeAuditLogs", auditId),
+    correctionAudit(id, "score-correction-employee-approved", update));
+  await assertSucceeds(batch.commit());
+});
+
+test("management cannot approve a correction for an employee outside its original employee list", async () => {
+  const id = "correction-step-outsider";
+  await seedCorrection(id);
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const auditId = "audit-correction-outsider";
+  const update = {
+    approvedEmployeeIds: ["employee-3"],
+    revisedPerformanceIds: ["employee-3_2026-12_revision_2"],
+    awardReviewRequired: true,
+    reviewRemarks: "Invalid employee.",
+    reviewedAt: "2027-01-02T06:00:00.000Z",
+    reviewedBy: "owner-uid",
+    lastAuditId: auditId
+  };
+  const batch = writeBatch(db);
+  batch.update(doc(db, "employeeScoreCorrections", id), update);
+  batch.set(doc(db, "employeeAuditLogs", auditId),
+    correctionAudit(id, "score-correction-employee-approved", update));
+  await assertFails(batch.commit());
+});
+
+test("management cannot reject a correction after an employee revision has been applied", async () => {
+  const id = "correction-reject-after-progress";
+  await seedCorrection(id, { approvedEmployeeIds: ["employee-1"] });
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const auditId = "audit-correction-reject-after-progress";
+  const update = {
+    status: "Rejected",
+    reviewRemarks: "Attempted rejection after partial approval.",
+    reviewedAt: "2027-01-02T06:00:00.000Z",
+    reviewedBy: "owner-uid",
+    lastAuditId: auditId
+  };
+  const batch = writeBatch(db);
+  batch.update(doc(db, "employeeScoreCorrections", id), update);
+  batch.set(doc(db, "employeeAuditLogs", auditId),
+    correctionAudit(id, "score-correction-rejected", update));
+  await assertFails(batch.commit());
+});
+
+test("management cannot mark a correction Approved before every employee is processed", async () => {
+  const id = "correction-premature-final";
+  await seedCorrection(id);
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const auditId = "audit-correction-premature-final";
+  const update = {
+    approvedEmployeeIds: ["employee-1"],
+    revisedPerformanceIds: ["employee-1_2026-12_revision_2"],
+    awardReviewRequired: true,
+    status: "Approved",
+    reviewRemarks: "Premature final approval.",
+    reviewedAt: "2027-01-02T06:00:00.000Z",
+    reviewedBy: "owner-uid",
+    lastAuditId: auditId
+  };
+  const batch = writeBatch(db);
+  batch.update(doc(db, "employeeScoreCorrections", id), update);
+  batch.set(doc(db, "employeeAuditLogs", auditId),
+    correctionAudit(id, "score-correction-employee-approved", update));
+  await assertFails(batch.commit());
+});
