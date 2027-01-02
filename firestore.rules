@@ -414,7 +414,7 @@ service cloud.firestore {
           (
             request.resource.data.status in ["Pending management approval", "Approved"]
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              "approvedEmployeeIds", "revisedPerformanceIds", "awardReviewRequired",
+              "status", "approvedEmployeeIds", "revisedPerformanceIds", "awardReviewRequired",
               "reviewRemarks", "reviewedAt", "reviewedBy", "lastAuditId"
             ])
             && request.resource.data.employeeIds == resource.data.employeeIds
