@@ -100,7 +100,7 @@ button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:
 <div class="field"><label for="experienceYears">Completed experience years *</label><input id="experienceYears" type="number" min="0" step="1" required></div>
 <div class="field"><label for="experienceDate">Experience reference date *</label><input id="experienceDate" type="date" required><small class="hint">The system adds one completed year on each anniversary of this date.</small></div>
 <div class="field full"><label for="profilePhoto">Employee photo (optional)</label><input id="profilePhoto" type="file" accept="image/jpeg,image/png,image/webp"><div class="preview"><img id="photoPreview" alt="Employee photo preview"><span id="photoHint" class="hint">Photo is resized and compressed before saving. No Firebase Storage upload is used.</span></div></div>
-<div class="field full"><label class="check"><input id="wallVisibility" type="checkbox" checked> Show this employee on the Meet the Team wall</label><small class="hint">Turning this off only hides the profile from Meet the Team. It does not affect scores, awards or history.</small></div>
+<div class="field full"><label for="animationUrl">Award animation MP4 path (optional)</label><input id="animationUrl" maxlength="160" placeholder="/employee-media/employee-104.mp4"><small class="hint">Use a site-hosted MP4 placed in the employee-media folder. The same animation is reused for Gold and Silver award slides. This field does not upload video files.</small></div>\n<div class="field full"><label class="check"><input id="wallVisibility" type="checkbox" checked> Show this employee on the Meet the Team wall</label><small class="hint">Turning this off only hides the profile from Meet the Team. It does not affect scores, awards or history.</small></div>
 </div><div id="formStatus" class="status hidden"></div><div class="actions"><button id="saveProfileBtn" type="submit">Save employee profile</button><button id="cancelProfileBtn" class="secondary" type="button">Cancel</button></div></form>
 </section></section></main>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
@@ -140,7 +140,7 @@ function showEditor(entry,profile){
  $("employeeNumber").value=profile?.employeeNumber||"";$("employeeName").value=profile?.name||entry.rosterName;
  $("experienceYears").value=Number.isInteger(profile?.experienceBaseYears)?profile.experienceBaseYears:0;
  $("experienceDate").value=profile?.experienceReferenceDate||new Date().toISOString().slice(0,10);
- $("wallVisibility").checked=profile?profile.wallVisibility!==false:true;$("profilePhoto").value="";
+ $("wallVisibility").checked=profile?profile.wallVisibility!==false:true;$("profilePhoto").value="";$("animationUrl").value=profile?.animationUrl||"";
  $("photoPreview").src=existingPhotoUrl||"";$("photoHint").textContent=existingPhotoUrl?"Existing employee photo. Choose a new image to replace it.":"No photo uploaded yet.";
  $("categoryChecks").innerHTML=categories.map(key=>'<label class="check"><input type="checkbox" name="jobCategory" value="'+key+'" '+((profile?.jobCategories||entry.jobCategories).includes(key)?"checked":"")+'>'+categoryLabel(key)+'</label>').join("");
  clearStatus("formStatus");$("editorPanel").classList.remove("hidden");$("editorPanel").scrollIntoView({behavior:"smooth",block:"start"});
@@ -1029,7 +1029,7 @@ async function saveQualityDecision(decision){
 }
 async function saveProfile(event){
  event.preventDefault();
- const input={employeeNumber:$("employeeNumber").value,name:$("employeeName").value,jobCategories:selectedCategories(),experienceBaseYears:Number($("experienceYears").value),experienceReferenceDate:$("experienceDate").value,wallVisibility:$("wallVisibility").checked,identityKeys:selectedRoster?.identityKeys||selectedProfile?.identityKeys||[]};
+ const input={employeeNumber:$("employeeNumber").value,name:$("employeeName").value,jobCategories:selectedCategories(),experienceBaseYears:Number($("experienceYears").value),experienceReferenceDate:$("experienceDate").value,animationUrl:$("animationUrl").value.trim(),wallVisibility:$("wallVisibility").checked,identityKeys:selectedRoster?.identityKeys||selectedProfile?.identityKeys||[]};
  const validation=EmployeeManagementProfiles.validateProfile(input,profiles);
  if(!validation.valid){status("formStatus",validation.errors.join(" "),"error");return}
  const employeeId=selectedProfile?.employeeId||profilesRef.doc().id,now=new Date().toISOString(),actor=user;
@@ -1038,8 +1038,8 @@ async function saveProfile(event){
  const profileAuditDoc=auditRef.doc(),photoAuditDoc=photoData?auditRef.doc():null,oldProfile=selectedProfile||null;
  const photoDocumentId=photoData?employeeId:(oldProfile?.photoDocumentId||null);
  const record=EmployeeManagementProfiles.makeProfileRecord({...input,photoDocumentId,createdAt:oldProfile?.createdAt||now,createdBy:oldProfile?.createdBy||actor.uid,updatedBy:actor.uid,lastAuditId:profileAuditDoc.id},employeeId,now);
- const before=oldProfile?{employeeNumber:oldProfile.employeeNumber,name:oldProfile.name,jobCategories:oldProfile.jobCategories,experienceBaseYears:oldProfile.experienceBaseYears,experienceReferenceDate:oldProfile.experienceReferenceDate,wallVisibility:oldProfile.wallVisibility}:null;
- const after={employeeNumber:record.employeeNumber,name:record.name,jobCategories:record.jobCategories,experienceBaseYears:record.experienceBaseYears,experienceReferenceDate:record.experienceReferenceDate,wallVisibility:record.wallVisibility,photoDocumentId:record.photoDocumentId};
+ const before=oldProfile?{employeeNumber:oldProfile.employeeNumber,name:oldProfile.name,jobCategories:oldProfile.jobCategories,experienceBaseYears:oldProfile.experienceBaseYears,experienceReferenceDate:oldProfile.experienceReferenceDate,animationUrl:oldProfile.animationUrl||null,wallVisibility:oldProfile.wallVisibility}:null;
+ const after={employeeNumber:record.employeeNumber,name:record.name,jobCategories:record.jobCategories,experienceBaseYears:record.experienceBaseYears,experienceReferenceDate:record.experienceReferenceDate,animationUrl:record.animationUrl,wallVisibility:record.wallVisibility,photoDocumentId:record.photoDocumentId};
  const audit={targetCollection:"employeeProfiles",targetId:employeeId,action:oldProfile?"profile-updated":"profile-created",actorUid:actor.uid,actorName:actor.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before,after};
  const photoAudit=photoAuditDoc?{targetCollection:"employeeProfilePhotos",targetId:employeeId,action:"profile-photo-updated",actorUid:actor.uid,actorName:actor.email||"Management",timestamp:firebase.firestore.FieldValue.serverTimestamp(),before:null,after:{mimeType:photoData.mimeType,width:photoData.width,height:photoData.height,byteLength:photoData.byteLength}}:null;
  $("saveProfileBtn").disabled=true;status("formStatus","Saving profile and audit history…");
