@@ -69,32 +69,32 @@ service cloud.firestore {
     }
 
     function auditTargetMatches(targetCollection, targetId, auditId) {
-      // Dispatch to exactly one target path. A long OR chain can evaluate
-      // unrelated existsAfter/getAfter calls and exhaust the rules access-call budget.
+      // A getAfter() on a missing document fails closed, so a separate existsAfter()
+      // lookup is unnecessary and would consume another rules document access call.
       return targetCollection == "employeeProfiles"
-          && getAfter(/databases/$(database)/documents/employeeProfiles/$(targetId)).data.lastAuditId == auditId)
+        ? getAfter(/databases/$(database)/documents/employeeProfiles/$(targetId)).data.lastAuditId == auditId
         : targetCollection == "employeeProfilePhotos"
-          && getAfter(/databases/$(database)/documents/employeeProfilePhotos/$(targetId)).data.lastAuditId == auditId)
+        ? getAfter(/databases/$(database)/documents/employeeProfilePhotos/$(targetId)).data.lastAuditId == auditId
         : targetCollection == "employeeAttendanceRecords"
-          && getAfter(/databases/$(database)/documents/employeeAttendanceRecords/$(targetId)).data.lastAuditId == auditId)
+        ? getAfter(/databases/$(database)/documents/employeeAttendanceRecords/$(targetId)).data.lastAuditId == auditId
         : targetCollection == "employeeMonthlyPerformance"
-          && getAfter(/databases/$(database)/documents/employeeMonthlyPerformance/$(targetId)).data.lastAuditId == auditId)
+        ? getAfter(/databases/$(database)/documents/employeeMonthlyPerformance/$(targetId)).data.lastAuditId == auditId
         : targetCollection == "employeeMonthlyCycles"
-          && getAfter(/databases/$(database)/documents/employeeMonthlyCycles/$(targetId)).data.lastAuditId == auditId)
+        ? getAfter(/databases/$(database)/documents/employeeMonthlyCycles/$(targetId)).data.lastAuditId == auditId
         : targetCollection == "employeeScoringSettings"
-          && getAfter(/databases/$(database)/documents/employeeScoringSettings/$(targetId)).data.lastAuditId == auditId)
+        ? getAfter(/databases/$(database)/documents/employeeScoringSettings/$(targetId)).data.lastAuditId == auditId
         : targetCollection == "employeeAwards"
-          && getAfter(/databases/$(database)/documents/employeeAwards/$(targetId)).data.lastAuditId == auditId)
+        ? getAfter(/databases/$(database)/documents/employeeAwards/$(targetId)).data.lastAuditId == auditId
         : targetCollection == "employeeQualityIssues"
-          && getAfter(/databases/$(database)/documents/employeeQualityIssues/$(targetId)).data.lastAuditId == auditId)
+        ? getAfter(/databases/$(database)/documents/employeeQualityIssues/$(targetId)).data.lastAuditId == auditId
         : targetCollection == "employeeJobRecords"
-          && getAfter(/databases/$(database)/documents/employeeJobRecords/$(targetId)).data.lastAuditId == auditId)
+        ? getAfter(/databases/$(database)/documents/employeeJobRecords/$(targetId)).data.lastAuditId == auditId
         : targetCollection == "employeeDelayAttributions"
-          && getAfter(/databases/$(database)/documents/employeeDelayAttributions/$(targetId)).data.lastAuditId == auditId)
+        ? getAfter(/databases/$(database)/documents/employeeDelayAttributions/$(targetId)).data.lastAuditId == auditId
         : targetCollection == "employeeScoreCorrections"
-          && getAfter(/databases/$(database)/documents/employeeScoreCorrections/$(targetId)).data.lastAuditId == auditId)
+        ? getAfter(/databases/$(database)/documents/employeeScoreCorrections/$(targetId)).data.lastAuditId == auditId
         : targetCollection == "employeeUnauthorizedLeave"
-          && getAfter(/databases/$(database)/documents/employeeUnauthorizedLeave/$(targetId)).data.lastAuditId == auditId)
+        ? getAfter(/databases/$(database)/documents/employeeUnauthorizedLeave/$(targetId)).data.lastAuditId == auditId
         : false;
     }
 
