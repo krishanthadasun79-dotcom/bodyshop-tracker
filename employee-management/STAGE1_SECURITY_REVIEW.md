@@ -175,3 +175,15 @@ The Firestore Emulator test suite has also been expanded to cover:
 - Successful publication using only publication metadata, and rejection of a publication batch that also changes the approved scoring snapshot.
 
 The first expanded Emulator run completed successfully before the S1/S2 rule hardening. The Emulator and unit-test workflows for the subsequent S1/S2 hardening commit are running; their result must be checked before marking these new rule cases validated. S3–S6 remain open. No production rules, live data, main branch or Hosting deployment have been changed.
+
+
+## Further rule work — score corrections and employee-number index
+
+Additional development-branch changes:
+
+- **S3 — score corrections:** correction creation is limited to the supported source types (quality, delay, attendance), a non-empty employee list, the pending-approval state, and the authenticated creator. Updates now use separate paths for incremental employee approval and rejection. Approval progress must grow by exactly one employee, retain all previously approved employee IDs, stay within the original employee list, add one revised performance reference, and require award review. The final status can become Approved only when every listed employee has been processed. Rejection is blocked once any employee has been revised and cannot change the original employee list.
+- **S4 — employee-number index:** profile creation/update and number-index writes now cross-check each other using the post-transaction state. Existing index ownership cannot be transferred to another employee. An old number index can only be released when the profile no longer references it, and changing a number must reserve the replacement and release the old index atomically.
+
+Emulator coverage has been added for valid/invalid correction creation, one-at-a-time approval, out-of-list employee rejection, rejection after progress, premature final approval, index reservation, index hijacking, deletion while still referenced, and atomic number replacement.
+
+The first S3 Emulator run exposed an undefined-field access on the first progress step; the rule expression has been corrected to handle records that do not yet contain progress arrays. The latest Emulator runs for the corrected S3 and combined S3/S4 test set are pending. These findings are not marked closed until those runs pass.
