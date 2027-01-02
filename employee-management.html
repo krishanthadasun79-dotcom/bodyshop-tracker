@@ -256,7 +256,8 @@ function renderWorkersOverview(){
  const rows=roster.map(entry=>{
   const keys=trackerKeysForRosterEntry(entry),leave=[...new Set(keys.flatMap(key=>trackerDateValues(trackerData.workerLeaveDays,key,month)))].sort();
   const off=[...new Set(keys.flatMap(key=>trackerDateValues(trackerData.workerOffDays,key,month)))].sort();
-  const unauthorized=[...new Set(monthlyUnauthorized.filter(item=>item.employeeId===entry.employeeId&&item.status!=="Voided"&&String(item.date||"").startsWith(month+"-")).map(item=>item.date))].sort();
+  const employeeProfile=profileFor(entry),employeeId=employeeProfile?.employeeId;
+  const unauthorized=[...new Set(monthlyUnauthorized.filter(item=>employeeId&&item.employeeId===employeeId&&item.status!=="Voided"&&String(item.date||"").startsWith(month+"-")).map(item=>item.date))].sort();
   const capacity=keys.map(key=>({key,value:trackerData.workerCapacities?.[key]})).filter(x=>Number.isInteger(x.value)&&x.value>0);
   const cats=(entry.jobCategories||[]).map(categoryLabel).join(" · ")||"—";
   const dateList=(dates,kind)=>dates.length?'<div class="workers-date-list '+kind+'">'+dates.map(date=>'<span>'+esc(date.slice(-2))+'</span>').join("")+'</div>':'<span class="workers-empty">None recorded</span>';
@@ -374,7 +375,7 @@ async function loadData(){
  jobRecords=results[5].docs.map(d=>({id:d.id,...d.data()}));
  delayAttributions=results[6].docs.map(d=>({id:d.id,...d.data()}));
  renderRoster();renderWorkersOverview();renderQualityIssues();renderCorrections();renderJobRecords();renderDelayReviews();
- status("pageStatus",roster.length+" current Tracker employees · "+profiles.length+" saved employee profiles. No Tracker roster or availability data has been changed.","success");
+ status("pageStatus",roster.length+" current Tracker employees · "+profiles.length+" saved employee profiles. Worker availability and capacity edits use the Tracker revision-safe repository.","success");
  renderQualityManagementStatus();
 }
 let settingsDirty=false;
