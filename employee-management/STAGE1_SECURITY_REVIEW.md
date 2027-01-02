@@ -141,3 +141,20 @@ A source-level inventory of the current `employee-management.html` write paths w
 - **Correction rejection batch:** updates the source record's correction state and the correction request's review state, with audit records.
 
 The rules review must preserve these atomic write groupings and the incremental per-employee correction workflow. The existing generic audit helper checks target collection, target ID and actor linkage, but it does not yet validate operation-specific action names or the before/after payload. The current award create rule also does not validate its source performance and cycle state. No rule changes were made as part of this inventory.
+
+### Audit action inventory — extracted from current management UI
+
+The current UI's explicit audit action strings include the following operation families. This list is an inventory for the future allowlist; it is not yet enforced by Firestore Rules.
+
+- **Profile and photo:** `profile-created`, `profile-updated`, `profile-photo-updated`.
+- **Monthly inputs and cycle:** `attendance-inputs-created`, `attendance-inputs-updated`, `monthly-performance-calculated`, `monthly-performance-recalculated`, `monthly-cycle-created`, `monthly-cycle-recalculated`.
+- **Approval, awards and publication:** `monthly-performance-approved`, `monthly-award-created`, `approved-score-and-award-summary-updated`, `monthly-cycle-approved`, `monthly-cycle-published`.
+- **Settings and job snapshots:** `scoring-settings-created`, `job-snapshot-created`.
+- **Delay review:** `delay-assessment-reviewed`, `delay-attribution-created`.
+- **Quality and correction requests:** `quality-issue-created`, `quality-issue-updated`, `quality-issue-verified`, `quality-issue-rejected`, `score-correction-requested`.
+- **Correction approval/rejection:** `quality-score-correction-approved`, `delay-score-correction-approved`, `absence-score-correction-approved`, `approved-month-performance-corrected`, `latest-approved-score-corrected`, `score-correction-employee-approved`, `quality-score-correction-rejected`, `delay-score-correction-rejected`, `absence-score-correction-rejected`, `score-correction-rejected`.
+- **Unauthorized absence:** `unauthorized-absence-recorded`.
+
+The rule design must map each action to its target collection and permitted operation. For example, Front Desk remains limited to `quality-issue-created` and `quality-issue-updated` on pending quality issues. Management-only actions must remain owner-only. The action strings alone are not sufficient proof of audit integrity: the rules must also validate actor identity, target linkage, immutable creation metadata, and appropriate before/after fields.
+
+**Coverage note:** this inventory was extracted from the current development-branch UI source. It should be rechecked after any UI write-path changes and before finalizing rule allowlists.
