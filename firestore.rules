@@ -21,6 +21,55 @@ service cloud.firestore {
       allow read, write: if isOwner();
     }
 
+    match /frontOfficeBookings/{bookingId} {
+      allow read: if isOwner() || isFrontDesk();
+
+      allow create: if (isOwner() || isFrontDesk())
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdByUsername is string
+        && request.resource.data.reg is string
+        && request.resource.data.model is string
+        && request.resource.data.start is string
+        && request.resource.data.days is int
+        && request.resource.data.dates is list
+        && request.resource.data.workers is list
+        && request.resource.data.workerIds is list;
+
+      allow update: if isOwner() || (isFrontDesk()
+        && resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdByUsername == resource.data.createdByUsername
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.modifiedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'reg', 'model', 'start', 'days', 'dates', 'workers', 'workerIds',
+          'updatedAt', 'modifiedAt', 'modifiedBy', 'modifiedByUsername'
+        ]));
+
+      allow delete: if isOwner() || (isFrontDesk()
+        && resource.data.createdBy == request.auth.uid);
+    }
+
+    match /frontOfficeSystem/bookingLock {
+      allow read: if isOwner() || isFrontDesk();
+
+      allow create: if isOwner() || (isFrontDesk()
+        && request.resource.data.keys().hasOnly(['version', 'updatedAt', 'updatedBy'])
+        && request.resource.data.version is int
+        && request.resource.data.version == 1
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid);
+
+      allow update: if isOwner() || (isFrontDesk()
+        && request.resource.data.keys().hasOnly(['version', 'updatedAt', 'updatedBy'])
+        && request.resource.data.version is int
+        && request.resource.data.version == resource.data.version + 1
+        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.updatedBy == request.auth.uid);
+
+      allow delete: if isOwner();
+    }
+
     function isEmployeeMonthEditable(monthId) {
       let cyclePath = /databases/$(database)/documents/employeeMonthlyCycles/$(monthId);
       return !exists(cyclePath)
