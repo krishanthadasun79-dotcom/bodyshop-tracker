@@ -136,7 +136,7 @@ function renderCategoryManager(){$("categoryManagerList").innerHTML=categoryDefi
 function addEmployeeCategory(){const label=$("newCategoryLabel").value.trim();if(!label){status("monthlyStatus","Enter a category name before adding it.","error");return}const key=label.toLocaleLowerCase("en").replace(/[^a-z0-9]+/g,"").slice(0,32);if(!key||categoryDefinitions.some(x=>x.key===key||x.label.toLocaleLowerCase("en")===label.toLocaleLowerCase("en"))){status("monthlyStatus","That category already exists or cannot be used as a category key.","error");return}categoryDefinitions.push({key,label,active:true});$("newCategoryLabel").value="";renderCategoryManager();settingsDirty=true;updateWeightsTotal();status("monthlyStatus","Category added to the pending settings version. Save settings to make it available.","success");}
 function trackerDateValues(map,key,month){
  const raw=Array.isArray(map?.[key])?map[key]:[];
- return [...new Set(raw.map(item=>typeof item==="string"?item:(item&&typeof item.date==="string"?item.date:"")).filter(date=>/^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&date.startsWith(month+"-")))].sort();
+ return [...new Set(raw.map(item=>typeof item==="string"?item:(item&&typeof item.date==="string"?item.date:"")).filter(date=>/^\d{4}-\d{2}-\d{2}$/.test(date)&&date.startsWith(month+"-")))].sort();
 }
 function trackerKeysForRosterEntry(entry){
  const keys=[...(entry.identityKeys||[])];
@@ -149,7 +149,7 @@ function renderWorkersOverview(){
  const monthInput=$("workersOverviewMonth"),body=$("workersOverviewBody");
  if(!monthInput||!body||!trackerData)return;
  const month=monthInput.value;
- if(!/^\\d{4}-\\d{2}$/.test(month)){body.innerHTML='<tr><td colspan="4">Choose a month.</td></tr>';return;}
+ if(!/^\d{4}-\d{2}$/.test(month)){body.innerHTML='<tr><td colspan="4">Choose a month.</td></tr>';return;}
  const rows=roster.map(entry=>{
   const keys=trackerKeysForRosterEntry(entry),leave=[...new Set(keys.flatMap(key=>trackerDateValues(trackerData.workerLeaveDays,key,month)))].sort();
   const off=[...new Set(keys.flatMap(key=>trackerDateValues(trackerData.workerOffDays,key,month)))].sort();
