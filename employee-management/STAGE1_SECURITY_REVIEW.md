@@ -122,3 +122,7 @@ Added `employee-management/tests/labour-metrics.test.js` to cover:
 - Incomplete results when actual or attended hours are zero.
 
 Added `.github/workflows/employee-management-tests.yml`, a Node 20 GitHub Actions workflow that runs the repository's built-in Node test suite on development-branch pushes and relevant pull-request changes. The workflow has not yet produced a run result for the latest commit, so these tests are **added but not yet reported as passed**. Firestore Emulator security tests remain a separate requirement; this workflow does not claim to test Firestore rules.
+
+### CI execution confirmation — corrected test commit
+
+The corrected development commit `3d12080475131e49b787e0c4d05df9c375541d06` was checked against its GitHub Actions push run (`53252198833`). The workflow **Employee Management unit tests** completed with conclusion **success**. The Node test step passed; this confirms the current unit-test workflow only, not Firestore Security Rules. Firestore Emulator rule tests and the S1–S6 hardening work remain outstanding. No production deployment or live data change was made.
