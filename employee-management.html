@@ -267,7 +267,7 @@ async function saveUnauthorizedAbsence(){
   actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:null,after:record});
  if(approvedMonth){
   const correction={sourceType:"attendance",sourceRecordId:absenceRef.id,performanceMonth:month,employeeIds:[employeeId],
-   reason:reason,status:"Pending management approval",createdAt:now,createdBy:user.uid,lastAuditId:correctionAudit.id};
+   reason:reason,approvedEmployeeIds:[],revisedPerformanceIds:[],status:"Pending management approval",createdAt:now,createdBy:user.uid,lastAuditId:correctionAudit.id};
   batch.set(correctionRef,correction);
   batch.set(correctionAudit,{targetCollection:"employeeScoreCorrections",targetId:correctionRef.id,action:"score-correction-requested",
    actorUid:user.uid,actorName:user.email||"Management",timestamp:now,before:null,after:correction});
@@ -688,7 +688,7 @@ async function saveDelayAssessment(){
    });
    if(pendingCorrection){
     const correctionData={sourceType:"delay",sourceRecordId:job.id,delayJobRecordId:job.id,performanceMonth:job.performanceMonth,
-     employeeIds:selected.map(p=>p.employeeId),reason:remarks,status:"Pending management approval",
+     employeeIds:selected.map(p=>p.employeeId),reason:remarks,approvedEmployeeIds:[],revisedPerformanceIds:[],status:"Pending management approval",
      createdAt:firebase.firestore.FieldValue.serverTimestamp(),createdBy:user.uid,lastAuditId:correctionAudit.id};
     tx.set(correctionRef,correctionData);
     tx.set(correctionAudit,{targetCollection:"employeeScoreCorrections",targetId:correctionRef.id,
@@ -1002,7 +1002,7 @@ async function saveQualityDecision(decision){
     };
     if(pendingCorrection){
      const correctionData={sourceType:"quality",sourceRecordId:issue.id,qualityIssueId:issue.id,performanceMonth:month,employeeIds:selected.map(x=>x.profile.employeeId),
-      reason:remarks,status:"Pending management approval",createdAt:firebase.firestore.FieldValue.serverTimestamp(),
+      reason:remarks,approvedEmployeeIds:[],revisedPerformanceIds:[],status:"Pending management approval",createdAt:firebase.firestore.FieldValue.serverTimestamp(),
       createdBy:user.uid,lastAuditId:correctionAudit.id};
      tx.set(correctionRef,correctionData);
      tx.set(correctionAudit,{targetCollection:"employeeScoreCorrections",targetId:correctionRef.id,
