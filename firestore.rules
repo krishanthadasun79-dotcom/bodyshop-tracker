@@ -99,14 +99,14 @@ service cloud.firestore {
     }
 
     function hasEmployeeAudit(targetCollection, targetId) {
-      // Audit documents are create-only (updates and deletes are denied), so a
-      // separate pre-write exists() check is redundant and adds a rules read.
+      // Read the linked audit once, then validate all required fields from that
+      // snapshot. Audit documents are create-only, so no pre-write exists() is needed.
+      let audit = getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data;
       return request.resource.data.lastAuditId is string
-        && getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.targetCollection == targetCollection
-        && getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.targetId == targetId
-        && getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.actorUid == request.auth.uid
-        && employeeAuditActionAllowed(targetCollection,
-          getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.action);
+        && audit.targetCollection == targetCollection
+        && audit.targetId == targetId
+        && audit.actorUid == request.auth.uid
+        && employeeAuditActionAllowed(targetCollection, audit.action);
     }
 
     match /employeeProfiles/{employeeId} {
