@@ -123,6 +123,48 @@ test("Front Desk can create, update and delete its own booking while advancing t
   await assertSucceeds(deleteDoc(doc(db, "frontOfficeBookings", bookingId)));
 });
 
+test("all five Front Desk accounts retain their existing booking access", async () => {
+  const frontDeskUids = [
+    "ICBo0Yowmkghb28ZkKUiSgFlpZl1",
+    "zl8nrHOnDpWJf0FJcHW67jZK3ax1",
+    "0dvgXu6g4qSncyYGlfbBWz0z7ut1",
+    "OCvlNsZm1nXoXwVqmkntsjVcZDv2",
+    "5AKQnZQcTAZsJ7HX0rkctDs0Er82"
+  ];
+
+  for (const [index, uid] of frontDeskUids.entries()) {
+    const db = testEnv.authenticatedContext(uid).firestore();
+    const bookingId = `frontdesk-account-${index + 1}-booking`;
+    await assertSucceeds(setDoc(doc(db, "frontOfficeBookings", bookingId), {
+      createdBy: uid,
+      createdByUsername: `frontdesk${index + 1}`,
+      createdAt: new Date("2027-01-02T05:00:00.000Z"),
+      reg: `ABC-123${index}`,
+      model: "Model X",
+      start: "2027-01-05",
+      days: 1,
+      dates: ["2027-01-05"],
+      workers: ["Chathuranga"],
+      workerIds: ["panelbeater|Chathuranga"]
+    }));
+    await assertSucceeds(getDoc(doc(db, "frontOfficeBookings", bookingId)));
+    await assertFails(getDoc(doc(db, "privateTracker", "ownerData")));
+  }
+});
+
+test("verified owner retains read and write access to the private Tracker owner document", async () => {
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const ref = doc(db, "privateTracker", "ownerData");
+
+  await assertSucceeds(setDoc(ref, { vehicles: [], workers: {} }));
+  const snapshot = await getDoc(ref);
+  assert.equal(snapshot.exists(), true);
+  assert.deepEqual(snapshot.data(), { vehicles: [], workers: {} });
+});
+
 test("Front Desk cannot modify or delete another account's booking", async () => {
   const otherUid = "zl8nrHOnDpWJf0FJcHW67jZK3ax1";
   await testEnv.withSecurityRulesDisabled(async context => {
