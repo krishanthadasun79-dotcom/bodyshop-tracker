@@ -214,6 +214,8 @@ service cloud.firestore {
       allow read: if isOwner();
       allow create, update: if isOwner()
         && request.resource.data.employeeId == employeeId
+        && existsAfter(/databases/$(database)/documents/employeeProfiles/$(employeeId))
+        && getAfter(/databases/$(database)/documents/employeeProfiles/$(employeeId)).data.photoDocumentId == employeeId
         && request.resource.data.imageDataUrl is string
         && request.resource.data.imageDataUrl.size() <= 650000
         && hasEmployeeAudit("employeeProfilePhotos", employeeId);

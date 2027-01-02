@@ -750,6 +750,105 @@ test("employee profile and unique number index can be reserved atomically", asyn
   await assertSucceeds(batch.commit());
 });
 
+
+
+
+function profilePhotoAudit(employeeId, auditId) {
+  return {
+    targetCollection: "employeeProfilePhotos",
+    targetId: employeeId,
+    action: "profile-photo-updated",
+    actorUid: "owner-uid",
+    actorName: "Management",
+    timestamp: "2027-01-02T05:00:00.000Z",
+    before: null,
+    after: { mimeType: "image/jpeg", width: 320, height: 420, byteLength: 12000 }
+  };
+}
+
+async function seedProfilePhotoOwnerState(employeeId, photoDocumentId = employeeId) {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "employeeProfiles", employeeId), {
+      employeeId,
+      employeeNumber: "EMP-PHOTO-1",
+      employeeNumberKey: "emp-photo-1",
+      photoDocumentId,
+      createdAt: "2027-01-02T05:00:00.000Z"
+    });
+  });
+}
+
+test("owner can save an audited profile photo linked to the employee profile", async () => {
+  const employeeId = "employee-photo-linked";
+  await seedProfilePhotoOwnerState(employeeId);
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const auditId = "audit-profile-photo-linked";
+  const batch = writeBatch(db);
+  batch.set(doc(db, "employeeProfilePhotos", employeeId), {
+    employeeId,
+    imageDataUrl: "data:image/jpeg;base64,dGVzdA==",
+    mimeType: "image/jpeg",
+    width: 320,
+    height: 420,
+    byteLength: 4,
+    lastAuditId: auditId
+  });
+  batch.set(doc(db, "employeeAuditLogs", auditId),
+    profilePhotoAudit(employeeId, auditId));
+  await assertSucceeds(batch.commit());
+});
+
+test("profile photo cannot be saved when the employee profile does not reference it", async () => {
+  const employeeId = "employee-photo-unlinked";
+  await seedProfilePhotoOwnerState(employeeId, "different-photo-id");
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const auditId = "audit-profile-photo-unlinked";
+  const batch = writeBatch(db);
+  batch.set(doc(db, "employeeProfilePhotos", employeeId), {
+    employeeId,
+    imageDataUrl: "data:image/jpeg;base64,dGVzdA==",
+    lastAuditId: auditId
+  });
+  batch.set(doc(db, "employeeAuditLogs", auditId),
+    profilePhotoAudit(employeeId, auditId));
+  await assertFails(batch.commit());
+});
+
+test("profile photo payloads above the Firestore size guard are rejected", async () => {
+  const employeeId = "employee-photo-too-large";
+  await seedProfilePhotoOwnerState(employeeId);
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const auditId = "audit-profile-photo-too-large";
+  const batch = writeBatch(db);
+  batch.set(doc(db, "employeeProfilePhotos", employeeId), {
+    employeeId,
+    imageDataUrl: "x".repeat(650001),
+    lastAuditId: auditId
+  });
+  batch.set(doc(db, "employeeAuditLogs", auditId),
+    profilePhotoAudit(employeeId, auditId));
+  await assertFails(batch.commit());
+});
+
+test("Front Desk cannot read or write employee profile photos", async () => {
+  const db = testEnv.authenticatedContext(frontDeskUid).firestore();
+  await assertFails(getDoc(doc(db, "employeeProfilePhotos", "employee-photo")));
+  await assertFails(setDoc(doc(db, "employeeProfilePhotos", "employee-photo"), {
+    employeeId: "employee-photo",
+    imageDataUrl: "data:image/jpeg;base64,dGVzdA==",
+    lastAuditId: "audit-frontdesk-photo"
+  }));
+});
+
 test("an existing employee number index cannot be reassigned to another profile", async () => {
   const numberKey = "emp-occupied";
   await testEnv.withSecurityRulesDisabled(async context => {
