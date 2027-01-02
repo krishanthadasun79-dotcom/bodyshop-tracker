@@ -872,3 +872,40 @@ test("approved-month correction revision requires matching correction progress",
   });
   await assertSucceeds(batch.commit());
 });
+
+test("approved-month correction revision is denied without an approved employee step", async () => {
+  const employeeId = "revision-employee-denied";
+  const monthId = "2026-04";
+  const correctionId = "revision-correction-denied";
+  const revisionId = employeeId + "_" + monthId + "_r2";
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "employeeMonthlyPerformance", employeeId + "_" + monthId), {
+      employeeId, performanceMonth: monthId, approvedSnapshot: true, revisionNumber: 1
+    });
+    await setDoc(doc(db, "employeeScoreCorrections", correctionId), {
+      sourceType: "quality", performanceMonth: monthId, employeeIds: [employeeId],
+      status: "Pending management approval", createdBy: "owner-uid"
+    });
+  });
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com", email_verified: true
+  }).firestore();
+  const performanceAuditId = "audit-revision-no-progress";
+  const performance = {
+    employeeId, performanceMonth: monthId, revisionNumber: 2,
+    previousRevisionId: employeeId + "_" + monthId, correctionId,
+    correctionSourceType: "quality", approvedSnapshot: true,
+    status: "Approved (Corrected)", approvedBy: "owner-uid",
+    awardReviewRequired: true, finalTotalScore: 85, lastAuditId: performanceAuditId
+  };
+  const batch = writeBatch(db);
+  batch.set(doc(db, "employeeMonthlyPerformance", revisionId), performance);
+  batch.set(doc(db, "employeeAuditLogs", performanceAuditId), {
+    targetCollection: "employeeMonthlyPerformance", targetId: revisionId,
+    action: "approved-month-performance-corrected", actorUid: "owner-uid",
+    actorName: "Management", timestamp: "2027-01-02T06:00:00.000Z",
+    before: null, after: performance
+  });
+  await assertFails(batch.commit());
+});
