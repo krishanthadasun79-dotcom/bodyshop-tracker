@@ -20,7 +20,8 @@ button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:
 .check{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12px}.check input{width:16px;min-height:16px;margin:0;accent-color:var(--pink)}
 .preview{display:flex;align-items:center;gap:12px;margin-top:8px}.preview img{width:74px;height:74px;object-fit:cover;border-radius:10px;background:#e8edf3}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.hidden{display:none!important}
 @media(max-width:600px){main{margin:10px auto;padding:0 10px 24px}.grid{grid-template-columns:1fr}.full{grid-column:auto}header{padding:12px}header strong{font-size:15px}}
-.field textarea{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:9px 10px;font:inherit;background:#fff;color:var(--ink);resize:vertical}.quality-employee-row{display:grid;grid-template-columns:minmax(130px,1fr) minmax(130px,1fr);gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:7px 9px}.quality-employee-row label{display:flex;align-items:center;gap:7px;font-size:12px}.quality-employee-row input{width:16px;min-height:16px;margin:0}.quality-employee-row select{min-height:32px;font-size:11px}.table-wrap th,.table-wrap td{border-bottom:1px solid var(--line);padding:8px 7px;text-align:left;vertical-align:middle;font-size:11px}.table-wrap th{background:#f6f8fb;color:#40536a;position:sticky;top:0}.table-wrap input,.table-wrap select{min-width:90px;min-height:34px;font-size:12px}.table-wrap td small{display:block;color:var(--muted);font-size:10px}</style>
+.field textarea{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:9px 10px;font:inherit;background:#fff;color:var(--ink);resize:vertical}.quality-employee-row{display:grid;grid-template-columns:minmax(130px,1fr) minmax(130px,1fr);gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:7px 9px}.quality-employee-row label{display:flex;align-items:center;gap:7px;font-size:12px}.quality-employee-row input{width:16px;min-height:16px;margin:0}.quality-employee-row select{min-height:32px;font-size:11px}.table-wrap th,.table-wrap td{border-bottom:1px solid var(--line);padding:8px 7px;text-align:left;vertical-align:middle;font-size:11px}.table-wrap th{background:#f6f8fb;color:#40536a;position:sticky;top:0}.table-wrap input,.table-wrap select{min-width:90px;min-height:34px;font-size:12px}.table-wrap td small{display:block;color:var(--muted);font-size:10px}.workers-date-list{display:flex;gap:4px;flex-wrap:wrap}.workers-date-list span{display:inline-block;border-radius:6px;padding:3px 6px;background:#f1f4f8;color:#304257;font-size:10px;font-weight:650}.workers-date-list.leave span{background:#ffe8ef;color:#9a244b}.workers-date-list.off span{background:#e8edf3;color:#40536a}.workers-empty{color:var(--muted);font-size:11px}
+</style>
 </head>
 <body>
 <header><div><strong>WORKSHOP EMPLOYEE MANAGEMENT</strong><small>Employee profiles · Management access only</small></div><a href="./index.html">Back to Tracker</a></header>
@@ -32,6 +33,11 @@ button{border:0;border-radius:8px;background:var(--pink);color:#fff;font-weight:
 <section id="appPanel" class="hidden">
 <div class="panel"><div class="toolbar"><div><h2>Employee directory</h2><p class="hint">Profiles are linked to the existing Tracker roster. One person can have multiple job categories.</p></div><button id="refreshBtn" class="secondary" type="button">Refresh</button></div>
 <div id="pageStatus" class="status">Loading the current Tracker roster…</div><div id="rosterList" class="roster"></div></div>
+<div class="panel" id="workersOverviewPanel">
+ <div class="toolbar"><div><h2>Workers · Leave, OFF and capacity</h2><p class="hint">Read-only integration preview from the existing Tracker ownerData. No records can be changed here yet.</p></div><div class="field"><label for="workersOverviewMonth">Calendar month</label><input id="workersOverviewMonth" type="month"></div></div>
+ <div id="workersOverviewStatus" class="status">Loading existing worker availability…</div>
+ <div class="table-wrap" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:760px"><thead><tr><th>Employee / category</th><th>Approved leave dates</th><th>OFF dates</th><th>Booking capacity</th></tr></thead><tbody id="workersOverviewBody"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+</div>
 <div class="panel"><h2>Quality issue verification</h2><p class="hint">Review reports submitted by Front Office. Customer concerns remain unscored until you verify responsibility and employee attribution.</p><div id="qualityManagementStatus" class="status">Loading quality issues…</div><div id="qualityManagementList" class="roster"></div></div>
 <div class="panel"><h2>Approved-month score corrections</h2><p class="hint">A verified issue from an already Approved or Published month is held here. The original approved score is not changed. Correction approval will be enabled with the monthly performance revision workflow.</p><div id="scoreCorrectionList" class="roster"></div></div>
 <section id="correctionReviewEditor" class="panel hidden">
@@ -128,6 +134,36 @@ function profileFor(entry){const keys=new Set(entry.identityKeys||[]);const matc
 function categoryLabel(key){const definition=categoryDefinitions.find(x=>x.key===key);return definition?.label||({technician:"Technician",panelbeater:"Panel beater",painter:"Painter",detailer:"Detailer",tirealignment:"Tire / Wheel alignment"})[key]||key}
 function renderCategoryManager(){$("categoryManagerList").innerHTML=categoryDefinitions.map(x=>'<label class="check"><input type="checkbox" checked disabled> '+esc(x.label)+' <small>('+esc(x.key)+')</small></label>').join("");}
 function addEmployeeCategory(){const label=$("newCategoryLabel").value.trim();if(!label){status("monthlyStatus","Enter a category name before adding it.","error");return}const key=label.toLocaleLowerCase("en").replace(/[^a-z0-9]+/g,"").slice(0,32);if(!key||categoryDefinitions.some(x=>x.key===key||x.label.toLocaleLowerCase("en")===label.toLocaleLowerCase("en"))){status("monthlyStatus","That category already exists or cannot be used as a category key.","error");return}categoryDefinitions.push({key,label,active:true});$("newCategoryLabel").value="";renderCategoryManager();settingsDirty=true;updateWeightsTotal();status("monthlyStatus","Category added to the pending settings version. Save settings to make it available.","success");}
+function trackerDateValues(map,key,month){
+ const raw=Array.isArray(map?.[key])?map[key]:[];
+ return [...new Set(raw.map(item=>typeof item==="string"?item:(item&&typeof item.date==="string"?item.date:"")).filter(date=>/^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&date.startsWith(month+"-")))].sort();
+}
+function trackerKeysForRosterEntry(entry){
+ const keys=[...(entry.identityKeys||[])];
+ const name=String(entry.rosterName||"").toLowerCase();
+ if(name==="thiraj")keys.push("detailer|Thiraj");
+ if(name==="vinodhan")keys.push("detailer|Vinodha");
+ return [...new Set(keys)];
+}
+function renderWorkersOverview(){
+ const monthInput=$("workersOverviewMonth"),body=$("workersOverviewBody");
+ if(!monthInput||!body||!trackerData)return;
+ const month=monthInput.value;
+ if(!/^\\d{4}-\\d{2}$/.test(month)){body.innerHTML='<tr><td colspan="4">Choose a month.</td></tr>';return;}
+ const rows=roster.map(entry=>{
+  const keys=trackerKeysForRosterEntry(entry),leave=[...new Set(keys.flatMap(key=>trackerDateValues(trackerData.workerLeaveDays,key,month)))].sort();
+  const off=[...new Set(keys.flatMap(key=>trackerDateValues(trackerData.workerOffDays,key,month)))].sort();
+  const capacity=keys.map(key=>({key,value:trackerData.workerCapacities?.[key]})).filter(x=>Number.isInteger(x.value)&&x.value>0);
+  const cats=(entry.jobCategories||[]).map(categoryLabel).join(" · ")||"—";
+  const dateList=(dates,kind)=>dates.length?'<div class="workers-date-list '+kind+'">'+dates.map(date=>'<span>'+esc(date.slice(-2))+'</span>').join("")+'</div>':'<span class="workers-empty">None recorded</span>';
+  const cap=capacity.length?capacity.map(x=>esc(x.key.split("|")[0])+": "+x.value).join("<br>"):'<span class="workers-empty">Not configured</span>';
+  return '<tr><td><b>'+esc(entry.rosterName)+'</b><small>'+esc(cats)+'</small></td><td>'+dateList(leave,"leave")+'</td><td>'+dateList(off,"off")+'</td><td>'+cap+'</td></tr>';
+ }).join("");
+ body.innerHTML=rows||'<tr><td colspan="4">No employees found in the Tracker roster.</td></tr>';
+ const totalLeave=roster.reduce((n,e)=>n+new Set(trackerKeysForRosterEntry(e).flatMap(k=>trackerDateValues(trackerData.workerLeaveDays,k,month))).size,0);
+ const totalOff=roster.reduce((n,e)=>n+new Set(trackerKeysForRosterEntry(e).flatMap(k=>trackerDateValues(trackerData.workerOffDays,k,month))).size,0);
+ status("workersOverviewStatus",roster.length+" roster employees · "+totalLeave+" employee leave-date entries · "+totalOff+" employee OFF-date entries. Read-only preview; original Tracker records are unchanged.","success");
+}
 function renderRoster(){
  $("rosterList").innerHTML=roster.map(entry=>{
   const profile=profileFor(entry),photo=profile&&photos[profile.employeeId],cats=(profile?.jobCategories||entry.jobCategories).map(categoryLabel).join(" · ");
@@ -177,7 +213,7 @@ async function loadData(){
  corrections=results[4].docs.map(d=>({id:d.id,...d.data()}));
  jobRecords=results[5].docs.map(d=>({id:d.id,...d.data()}));
  delayAttributions=results[6].docs.map(d=>({id:d.id,...d.data()}));
- renderRoster();renderQualityIssues();renderCorrections();renderJobRecords();renderDelayReviews();
+ renderRoster();renderWorkersOverview();renderQualityIssues();renderCorrections();renderJobRecords();renderDelayReviews();
  status("pageStatus",roster.length+" current Tracker employees · "+profiles.length+" saved employee profiles. No Tracker roster or availability data has been changed.","success");
  renderQualityManagementStatus();
 }
@@ -1076,7 +1112,7 @@ auth.onAuthStateChanged(async current=>{
   await loadData();
   const previous=new Date();previous.setDate(1);previous.setMonth(previous.getMonth()-1);
   const month=previous.getFullYear()+"-"+String(previous.getMonth()+1).padStart(2,"0");
-  $("performanceMonth").value=month;$("settingsEffectiveFrom").value=month;
+  $("performanceMonth").value=month;$("settingsEffectiveFrom").value=month;const workersMonth=new Date();$("workersOverviewMonth").value=workersMonth.getFullYear()+"-"+String(workersMonth.getMonth()+1).padStart(2,"0");renderWorkersOverview();
   await loadMonthData();
  }catch(err){status("pageStatus",err.message,"error")}
 });
@@ -1126,7 +1162,7 @@ $("qualityManagementList").addEventListener("click",e=>{
  $("publishMonthlyBtn").addEventListener("click",publishMonthlyResults);
  $("addUnauthorizedAbsenceBtn").addEventListener("click",saveUnauthorizedAbsence);
 $("profileForm").addEventListener("submit",saveProfile);
-$("refreshBtn").addEventListener("click",()=>loadData().catch(err=>status("pageStatus",err.message,"error")));
+$("refreshBtn").addEventListener("click",()=>loadData().catch(err=>status("pageStatus",err.message,"error")));$("workersOverviewMonth").addEventListener("change",renderWorkersOverview);
 $("closeEditorBtn").addEventListener("click",()=>$("editorPanel").classList.add("hidden"));
 $("cancelProfileBtn").addEventListener("click",()=>$("editorPanel").classList.add("hidden"));
 })();
