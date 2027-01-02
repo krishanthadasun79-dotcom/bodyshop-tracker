@@ -215,7 +215,7 @@ function availabilityKeysForSelection(){
 function renderWorkerAvailabilityDateGrid(){
  const grid=$("workerAvailabilityDateGrid"),month=$("workersOverviewMonth").value;
  if(!grid)return;
- if(!/^\\d{4}-\\d{2}$/.test(month)){grid.innerHTML='<span class="hint">Choose a calendar month.</span>';return;}
+ if(!/^\d{4}-\d{2}$/.test(month)){grid.innerHTML='<span class="hint">Choose a calendar month.</span>';return;}
  const [year,monthNumber]=month.split("-").map(Number),days=new Date(year,monthNumber,0).getDate(),offset=new Date(year,monthNumber-1,1).getDay();
  const selected=$("workerAvailabilityEmployee").value,type=$("workerAvailabilityType").value;
  const keys=availabilityKeysForSelection(),map=type==="OFF"?trackerData?.workerOffDays:trackerData?.workerLeaveDays;
@@ -249,7 +249,7 @@ function renderWorkersOverview(){
  const monthInput=$("workersOverviewMonth"),body=$("workersOverviewBody");
  if(!monthInput||!body||!trackerData)return;
  const month=monthInput.value;
- if(!/^\\d{4}-\\d{2}$/.test(month)){body.innerHTML='<tr><td colspan="5">Choose a month.</td></tr>';return;}
+ if(!/^\d{4}-\d{2}$/.test(month)){body.innerHTML='<tr><td colspan="5">Choose a month.</td></tr>';return;}
  const employeeSelect=$("workerAvailabilityEmployee"),currentEmployee=employeeSelect.value;
  employeeSelect.innerHTML='<option value="">Select employee</option><option value="*">All workers</option>'+roster.map(entry=>'<option value="'+esc(entry.identityKey)+'">'+esc(entry.rosterName)+'</option>').join("");
  if(currentEmployee==="*"||roster.some(entry=>entry.identityKey===currentEmployee))employeeSelect.value=currentEmployee;
