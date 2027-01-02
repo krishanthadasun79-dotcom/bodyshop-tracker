@@ -8,7 +8,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment
 } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, deleteDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, deleteDoc, writeBatch, updateDoc } from "firebase/firestore";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rules = readFileSync(resolve(here, "../../firestore.rules"), "utf8");
@@ -72,4 +72,109 @@ test("employee profiles cannot be deleted, including by the owner", async () => 
   }).firestore();
 
   await assertFails(deleteDoc(doc(db, "employeeProfiles", "employee-1")));
+});
+
+
+function qualityIssue(issueId, overrides = {}) {
+  return {
+    sourceVehicleId: "vehicle-1",
+    jobCardNumber: "JC-1001",
+    registration: "ABC-1234",
+    originalDeliveryDate: "2026-12-15",
+    reportedAt: "2027-01-02",
+    concernDate: "2027-01-01",
+    reporterName: "Front Desk",
+    source: "Customer",
+    description: "Paint finish concern",
+    issueCategory: "Paint",
+    severity: "Medium",
+    reworkRequired: true,
+    status: "Pending verification",
+    createdAt: "2027-01-02T05:00:00.000Z",
+    createdBy: frontDeskUid,
+    updatedAt: "2027-01-02T05:00:00.000Z",
+    updatedBy: frontDeskUid,
+    lastAuditId: `audit-${issueId}`,
+    ...overrides
+  };
+}
+
+function qualityAudit(issueId, issue) {
+  return {
+    targetCollection: "employeeQualityIssues",
+    targetId: issueId,
+    action: "quality-issue-created",
+    actorUid: frontDeskUid,
+    actorName: "Front Desk",
+    timestamp: "2027-01-02T05:00:00.000Z",
+    before: null,
+    after: issue
+  };
+}
+
+test("Front Desk can create a pending quality issue with its audit in one batch", async () => {
+  const db = testEnv.authenticatedContext(frontDeskUid).firestore();
+  const issueId = "frontdesk-issue-1";
+  const issue = qualityIssue(issueId);
+  const batch = writeBatch(db);
+
+  batch.set(doc(db, "employeeQualityIssues", issueId), issue);
+  batch.set(doc(db, "employeeAuditLogs", issue.lastAuditId), qualityAudit(issueId, issue));
+
+  await assertSucceeds(batch.commit());
+});
+
+test("Front Desk cannot create a quality issue already marked verified", async () => {
+  const db = testEnv.authenticatedContext(frontDeskUid).firestore();
+  const issueId = "frontdesk-verified-issue";
+  const issue = qualityIssue(issueId, { status: "Verified" });
+  const batch = writeBatch(db);
+
+  batch.set(doc(db, "employeeQualityIssues", issueId), issue);
+  batch.set(doc(db, "employeeAuditLogs", issue.lastAuditId), qualityAudit(issueId, issue));
+
+  await assertFails(batch.commit());
+});
+
+test("Front Desk cannot edit a quality issue after management verification", async () => {
+  const issueId = "verified-issue";
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "employeeQualityIssues", issueId), {
+      ...qualityIssue(issueId),
+      status: "Verified",
+      verifiedBy: "owner-uid"
+    });
+  });
+
+  const db = testEnv.authenticatedContext(frontDeskUid).firestore();
+  await assertFails(updateDoc(doc(db, "employeeQualityIssues", issueId), {
+    description: "Changed after verification",
+    updatedBy: frontDeskUid,
+    updatedAt: "2027-01-02T06:00:00.000Z",
+    lastAuditId: "audit-after-verification"
+  }));
+});
+
+test("management cannot delete quality issue or audit history", async () => {
+  const issueId = "immutable-history-issue";
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "employeeQualityIssues", issueId), qualityIssue(issueId));
+    await setDoc(doc(db, "employeeAuditLogs", "immutable-audit"), {
+      targetCollection: "employeeQualityIssues",
+      targetId: issueId,
+      action: "quality-issue-created",
+      actorUid: "owner-uid",
+      actorName: "Management",
+      timestamp: "2027-01-02T05:00:00.000Z"
+    });
+  });
+
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+
+  await assertFails(deleteDoc(doc(db, "employeeQualityIssues", issueId)));
+  await assertFails(deleteDoc(doc(db, "employeeAuditLogs", "immutable-audit")));
 });
