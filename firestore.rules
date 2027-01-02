@@ -347,7 +347,11 @@ service cloud.firestore {
       allow create: if isOwner()
         && hasEmployeeAudit("employeeMonthlyPerformance", performanceId)
         && (
-          isEmployeeMonthEditable(request.resource.data.performanceMonth)
+          (
+            isEmployeeMonthEditable(request.resource.data.performanceMonth)
+            && request.resource.data.approvedSnapshot != true
+            && request.resource.data.status != "Approved (Corrected)"
+          )
           || (
             request.resource.data.approvedSnapshot == true
             && request.resource.data.status == "Approved (Corrected)"
