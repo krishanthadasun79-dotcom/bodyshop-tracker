@@ -480,3 +480,147 @@ test("management cannot mark a correction Approved before every employee is proc
     correctionAudit(id, "score-correction-employee-approved", update));
   await assertFails(batch.commit());
 });
+
+
+function minimalEmployeeProfile(employeeId, employeeNumber, employeeNumberKey, lastAuditId) {
+  return {
+    employeeId,
+    employeeNumber,
+    employeeNumberKey,
+    name: "Test Employee",
+    jobCategories: ["painter"],
+    createdAt: "2027-01-02T05:00:00.000Z",
+    createdBy: "owner-uid",
+    updatedAt: "2027-01-02T05:00:00.000Z",
+    updatedBy: "owner-uid",
+    lastAuditId
+  };
+}
+
+function profileAudit(employeeId, auditId, after) {
+  return {
+    targetCollection: "employeeProfiles",
+    targetId: employeeId,
+    action: "employee-profile-created",
+    actorUid: "owner-uid",
+    actorName: "Management",
+    timestamp: "2027-01-02T05:00:00.000Z",
+    before: null,
+    after
+  };
+}
+
+test("employee profile and unique number index can be reserved atomically", async () => {
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const employeeId = "employee-index-create";
+  const numberKey = "emp-100";
+  const auditId = "audit-profile-index-create";
+  const profile = minimalEmployeeProfile(employeeId, "EMP-100", numberKey, auditId);
+  const batch = writeBatch(db);
+  batch.set(doc(db, "employeeProfiles", employeeId), profile);
+  batch.set(doc(db, "employeeNumberIndex", numberKey), {
+    employeeId,
+    employeeNumber: "EMP-100",
+    updatedAt: "2027-01-02T05:00:00.000Z"
+  });
+  batch.set(doc(db, "employeeAuditLogs", auditId),
+    profileAudit(employeeId, auditId, profile));
+  await assertSucceeds(batch.commit());
+});
+
+test("an existing employee number index cannot be reassigned to another profile", async () => {
+  const numberKey = "emp-occupied";
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "employeeProfiles", "employee-original"), {
+      employeeId: "employee-original",
+      employeeNumber: "EMP-OCCUPIED",
+      employeeNumberKey: numberKey,
+      createdAt: "2027-01-01T05:00:00.000Z"
+    });
+    await setDoc(doc(db, "employeeProfiles", "employee-attacker"), {
+      employeeId: "employee-attacker",
+      employeeNumber: "EMP-OTHER",
+      employeeNumberKey: "emp-other",
+      createdAt: "2027-01-01T05:00:00.000Z"
+    });
+    await setDoc(doc(db, "employeeNumberIndex", numberKey), {
+      employeeId: "employee-original",
+      employeeNumber: "EMP-OCCUPIED"
+    });
+  });
+
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  await assertFails(updateDoc(doc(db, "employeeNumberIndex", numberKey), {
+    employeeId: "employee-attacker",
+    employeeNumber: "EMP-OCCUPIED"
+  }));
+});
+
+test("an employee number index cannot be deleted while its profile still references it", async () => {
+  const numberKey = "emp-retained";
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "employeeProfiles", "employee-retained"), {
+      employeeId: "employee-retained",
+      employeeNumber: "EMP-RETAINED",
+      employeeNumberKey: numberKey,
+      createdAt: "2027-01-01T05:00:00.000Z"
+    });
+    await setDoc(doc(db, "employeeNumberIndex", numberKey), {
+      employeeId: "employee-retained",
+      employeeNumber: "EMP-RETAINED"
+    });
+  });
+
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  await assertFails(deleteDoc(doc(db, "employeeNumberIndex", numberKey)));
+});
+
+test("employee number changes must release the old index and reserve the new one atomically", async () => {
+  const employeeId = "employee-index-change";
+  const oldKey = "emp-old";
+  const newKey = "emp-new";
+  const oldProfile = minimalEmployeeProfile(employeeId, "EMP-OLD", oldKey, "audit-old");
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "employeeProfiles", employeeId), oldProfile);
+    await setDoc(doc(db, "employeeNumberIndex", oldKey), {
+      employeeId,
+      employeeNumber: "EMP-OLD"
+    });
+  });
+
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const auditId = "audit-profile-number-change";
+  const updatedProfile = {
+    ...oldProfile,
+    employeeNumber: "EMP-NEW",
+    employeeNumberKey: newKey,
+    updatedAt: "2027-01-02T06:00:00.000Z",
+    lastAuditId: auditId
+  };
+  const batch = writeBatch(db);
+  batch.update(doc(db, "employeeProfiles", employeeId), updatedProfile);
+  batch.delete(doc(db, "employeeNumberIndex", oldKey));
+  batch.set(doc(db, "employeeNumberIndex", newKey), {
+    employeeId,
+    employeeNumber: "EMP-NEW",
+    updatedAt: "2027-01-02T06:00:00.000Z"
+  });
+  batch.set(doc(db, "employeeAuditLogs", auditId),
+    profileAudit(employeeId, auditId, updatedProfile));
+  await assertSucceeds(batch.commit());
+});
