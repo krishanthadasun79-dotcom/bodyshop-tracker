@@ -349,8 +349,8 @@ service cloud.firestore {
         && (
           (
             isEmployeeMonthEditable(request.resource.data.performanceMonth)
-            && request.resource.data.approvedSnapshot != true
-            && request.resource.data.status != "Approved (Corrected)"
+            && request.resource.data.get("approvedSnapshot", false) != true
+            && request.resource.data.get("status", "") != "Approved (Corrected)"
           )
           || (
             request.resource.data.approvedSnapshot == true
