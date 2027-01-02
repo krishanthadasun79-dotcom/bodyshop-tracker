@@ -20,11 +20,12 @@ jobs:
         run: |
           mkdir -p public/employee-management
           cp index.html sw-v2.js manifest-v2.webmanifest bodyshop-icon-v2-192.png bodyshop-icon-v2-512.png bodyshop-startup-v2.png worker-availability-wall.html employee-management.html public/
-          cp employee-management/profile-model.js employee-management/engine.js employee-management/owner-data-repository.js public/employee-management/
+          cp employee-management/profile-model.js employee-management/engine.js employee-management/owner-data-repository.js employee-management/worker-availability-model.js public/employee-management/
           test -f public/employee-management.html
           test -f public/employee-management/profile-model.js
           test -f public/employee-management/engine.js
           test -f public/employee-management/owner-data-repository.js
+          test -f public/employee-management/worker-availability-model.js
 
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
