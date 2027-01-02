@@ -407,7 +407,7 @@ async function saveMonthlyInputs(){
  if(settingsDirty){status("monthlyStatus","Save the new scoring settings version before saving this month's inputs.","error");return}
  const results=calculateMonthlyResults();if(results.length!==profiles.length||!results.length){status("monthlyStatus","No complete employee roster is available.","error");return}
  const weights=EmployeeManagementEngine.validateWeights(monthlySettings?.weights||defaultWeights());
- const settingsSnapshot={settingsId:monthlySettings.id||null,effectiveFrom:monthlySettings.effectiveFrom||month,weights:weights,standardDailyHours:monthlySettings.standardDailyHours||8};
+ const settingsSnapshot={settingsId:monthlySettings.id||null,effectiveFrom:monthlySettings.effectiveFrom||month,weights:weights,standardDailyHours:monthlySettings.standardDailyHours||8,categories:(monthlySettings.categories||defaultCategoryDefinitions()).map(x=>({key:x.key,label:x.label,active:x.active!==false}))};
  const batch=db.batch(),cycleRef=cyclesRef.doc(month),cycleAudit=auditRef.doc();
  const existingCycle=monthlyCycle||null;
  results.forEach(item=>{
