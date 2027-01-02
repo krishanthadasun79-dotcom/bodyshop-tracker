@@ -98,15 +98,18 @@ service cloud.firestore {
         : false;
     }
 
-    function hasEmployeeAudit(targetCollection, targetId) {
-      // Read the linked audit once, then validate all required fields from that
-      // snapshot. Audit documents are create-only, so no pre-write exists() is needed.
-      let audit = getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data;
-      return request.resource.data.lastAuditId is string
-        && audit.targetCollection == targetCollection
+    function employeeAuditMatches(auditId, targetCollection, targetId) {
+      let audit = getAfter(/databases/$(database)/documents/employeeAuditLogs/$(auditId)).data;
+      return audit.targetCollection == targetCollection
         && audit.targetId == targetId
         && audit.actorUid == request.auth.uid
         && employeeAuditActionAllowed(targetCollection, audit.action);
+    }
+
+    function hasEmployeeAudit(targetCollection, targetId) {
+      // Audit documents are create-only, so no pre-write exists() is needed.
+      return request.resource.data.lastAuditId is string
+        && employeeAuditMatches(request.resource.data.lastAuditId, targetCollection, targetId);
     }
 
     match /employeeProfiles/{employeeId} {
