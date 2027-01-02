@@ -74,7 +74,8 @@ test("zero actual hours or zero attended hours leave dependent measures incomple
   const noActualHours = calculate({ actualHoursWorked: 0 });
   assert.equal(noActualHours.metrics.efficiency, undefined);
   assert.ok(noActualHours.missing.includes("efficiencyDenominator"));
-  assert.ok(noActualHours.missing.includes("utilisationDenominator"));
+  assert.equal(noActualHours.metrics.utilisation, 0);
+  assert.equal(noActualHours.points.utilisation, 0);
 
   const noAttendedHours = calculate({
     attendance: { scheduledWorkingDays: 20, attendedDays: 0, hoursAttended: 0, attendanceIssueRate: 0 }
