@@ -107,7 +107,7 @@
     return !path || /^\/employee-media\/[A-Za-z0-9][A-Za-z0-9._-]*\.mp4$/i.test(path);
   }
 
-  function validateProfile(profile, existingProfiles) {
+  function validateProfile(profile, existingProfiles, allowedCategories) {
     const errors = [];
     const data = profile || {};
     const employeeNumber = clean(data.employeeNumber);
@@ -116,12 +116,15 @@
       ? Array.from(new Set(data.jobCategories))
       : [];
     const existing = Array.isArray(existingProfiles) ? existingProfiles : [];
+    const allowed = Array.isArray(allowedCategories) && allowedCategories.length
+      ? Array.from(new Set(allowedCategories.map(clean).filter(Boolean)))
+      : VALID_CATEGORIES;
 
     if (!employeeNumber) errors.push("Company employee number is required.");
     if (!name) errors.push("Employee name is required.");
     if (!categories.length) errors.push("Select at least one job category.");
     categories.forEach(function (category) {
-      if (!VALID_CATEGORIES.includes(category)) errors.push("Invalid job category: " + category);
+      if (!allowed.includes(category) && !VALID_CATEGORIES.includes(category)) errors.push("Invalid job category: " + category);
     });
     if (!Number.isInteger(data.experienceBaseYears) || data.experienceBaseYears < 0) {
       errors.push("Completed experience years must be a non-negative whole number.");
