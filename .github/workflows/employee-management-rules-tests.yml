@@ -12,6 +12,7 @@ on:
       - "employee-management/profile-model.js"
       - "employee-management/tests/**"
       - "employee-management.html"
+      - "index.html"
       - ".github/workflows/employee-management-rules-tests.yml"
   pull_request:
     branches:
