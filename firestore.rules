@@ -261,7 +261,29 @@ service cloud.firestore {
 
     match /employeeAwards/{awardId} {
       allow read: if isOwner();
-      allow create: if isOwner() && hasEmployeeAudit("employeeAwards", awardId);
+      allow create: if isOwner()
+        && request.resource.data.employeeId is string
+        && request.resource.data.performanceMonth is string
+        && request.resource.data.awardType in ["Gold", "Silver"]
+        && request.resource.data.starValue == 1
+        && request.resource.data.createdBy == request.auth.uid
+        && awardId == request.resource.data.employeeId + "_" + request.resource.data.performanceMonth + "_" + request.resource.data.awardType
+        && existsAfter(/databases/$(database)/documents/employeeMonthlyCycles/$(request.resource.data.performanceMonth))
+        && getAfter(/databases/$(database)/documents/employeeMonthlyCycles/$(request.resource.data.performanceMonth)).data.status == "Approved"
+        && (
+          (request.resource.data.awardType == "Gold"
+            && getAfter(/databases/$(database)/documents/employeeMonthlyCycles/$(request.resource.data.performanceMonth)).data.goldWinner == request.resource.data.employeeId)
+          || (request.resource.data.awardType == "Silver"
+            && getAfter(/databases/$(database)/documents/employeeMonthlyCycles/$(request.resource.data.performanceMonth)).data.silverWinner == request.resource.data.employeeId)
+        )
+        && existsAfter(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.employeeId + "_" + request.resource.data.performanceMonth))
+        && getAfter(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.employeeId + "_" + request.resource.data.performanceMonth)).data.approvedSnapshot == true
+        && getAfter(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.employeeId + "_" + request.resource.data.performanceMonth)).data.awardType == request.resource.data.awardType
+        && getAfter(/databases/$(database)/documents/employeeMonthlyPerformance/$(request.resource.data.employeeId + "_" + request.resource.data.performanceMonth)).data.finalTotalScore == request.resource.data.score
+        && existsAfter(/databases/$(database)/documents/employeeProfiles/$(request.resource.data.employeeId))
+        && getAfter(/databases/$(database)/documents/employeeProfiles/$(request.resource.data.employeeId)).data.name == request.resource.data.employeeName
+        && getAfter(/databases/$(database)/documents/employeeProfiles/$(request.resource.data.employeeId)).data.jobCategories == request.resource.data.jobCategories
+        && hasEmployeeAudit("employeeAwards", awardId);
       allow update, delete: if false;
     }
 
