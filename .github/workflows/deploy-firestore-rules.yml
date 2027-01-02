@@ -1,0 +1,41 @@
+name: Deploy reviewed Firestore rules
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "firestore.rules"
+      - ".github/workflows/deploy-firestore-rules.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bodyshop-tracker-firestore-rules-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-firestore-rules:
+    name: Deploy Firestore rules to bodyshop-tracker-eac50
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_BODYSHOP_TRACKER_EAC50 }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+
+      - name: Deploy Firestore rules only
+        run: firebase deploy --only firestore:rules --project bodyshop-tracker-eac50 --non-interactive
