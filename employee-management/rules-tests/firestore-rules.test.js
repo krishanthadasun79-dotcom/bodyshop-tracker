@@ -178,3 +178,64 @@ test("management cannot delete quality issue or audit history", async () => {
   await assertFails(deleteDoc(doc(db, "employeeQualityIssues", issueId)));
   await assertFails(deleteDoc(doc(db, "employeeAuditLogs", "immutable-audit")));
 });
+
+
+test("management cannot create a new performance record after its month is approved", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "employeeMonthlyCycles", "2026-12"), {
+      status: "Approved"
+    });
+  });
+
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const performanceId = "employee-1_2026-12";
+  const auditId = "audit-performance-closed-month";
+  const batch = writeBatch(db);
+
+  batch.set(doc(db, "employeeMonthlyPerformance", performanceId), {
+    employeeId: "employee-1",
+    performanceMonth: "2026-12",
+    status: "Pending Inputs",
+    lastAuditId: auditId
+  });
+  batch.set(doc(db, "employeeAuditLogs", auditId), {
+    targetCollection: "employeeMonthlyPerformance",
+    targetId: performanceId,
+    action: "monthly-performance-calculated",
+    actorUid: "owner-uid",
+    actorName: "Management",
+    timestamp: "2027-01-02T05:00:00.000Z"
+  });
+
+  await assertFails(batch.commit());
+});
+
+test("management can create a performance record while its month remains editable", async () => {
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const performanceId = "employee-1_2027-01";
+  const auditId = "audit-performance-open-month";
+  const batch = writeBatch(db);
+
+  batch.set(doc(db, "employeeMonthlyPerformance", performanceId), {
+    employeeId: "employee-1",
+    performanceMonth: "2027-01",
+    status: "Pending Inputs",
+    lastAuditId: auditId
+  });
+  batch.set(doc(db, "employeeAuditLogs", auditId), {
+    targetCollection: "employeeMonthlyPerformance",
+    targetId: performanceId,
+    action: "monthly-performance-calculated",
+    actorUid: "owner-uid",
+    actorName: "Management",
+    timestamp: "2027-01-02T05:00:00.000Z"
+  });
+
+  await assertSucceeds(batch.commit());
+});
