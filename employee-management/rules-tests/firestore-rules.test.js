@@ -360,7 +360,7 @@ async function seedCorrection(id, overrides = {}) {
 
 test("management can create a valid pending score correction with audit", async () => {
   const db = testEnv.authenticatedContext("owner-uid", {
-    email: "krishanthanthadasun79@gmail.com",
+    email: "krishanthadasun79@gmail.com",
     email_verified: true
   }).firestore();
   const id = "correction-create-valid";
