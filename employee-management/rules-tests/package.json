@@ -5,7 +5,7 @@
   "description": "Firestore Emulator security tests for Employee Management rules",
   "scripts": {
     "test": "node --test *.test.js",
-    "test:emulator": "firebase emulators:exec --only firestore --project demo-employee-management-rules \"npm test\""
+    "test:emulator": "firebase emulators:exec --config ../../firebase.json --only firestore --project demo-employee-management-rules \"npm test\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "4.0.1",
