@@ -1,0 +1,42 @@
+name: Employee Management Firestore rules tests
+
+on:
+  push:
+    branches:
+      - employee-management-development
+    paths:
+      - "firestore.rules"
+      - "employee-management/rules-tests/**"
+      - ".github/workflows/employee-management-rules-tests.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "firestore.rules"
+      - "employee-management/rules-tests/**"
+      - ".github/workflows/employee-management-rules-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firestore-rules-tests:
+    name: Firestore Emulator security tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+      - name: Install rules-test dependencies
+        run: npm install --prefix employee-management/rules-tests
+      - name: Run Firestore Emulator security tests
+        run: npm run test:emulator --prefix employee-management/rules-tests
