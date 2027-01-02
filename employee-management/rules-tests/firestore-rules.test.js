@@ -836,6 +836,9 @@ test("approved-month correction revision requires matching correction progress",
     await setDoc(doc(db, "employeeMonthlyPerformance", employeeId + "_" + monthId), {
       employeeId, performanceMonth: monthId, approvedSnapshot: true, revisionNumber: 1
     });
+    await setDoc(doc(db, "employeeMonthlyCycles", monthId), {
+      performanceMonth: monthId, status: "Approved"
+    });
     await setDoc(doc(db, "employeeScoreCorrections", correctionId), {
       sourceType: "quality", sourceRecordId: "quality-issue-revision", performanceMonth: monthId, employeeIds: [employeeId],
       status: "Pending management approval", createdBy: "owner-uid"
@@ -882,6 +885,9 @@ test("approved-month correction revision is denied without an approved employee 
     const db = context.firestore();
     await setDoc(doc(db, "employeeMonthlyPerformance", employeeId + "_" + monthId), {
       employeeId, performanceMonth: monthId, approvedSnapshot: true, revisionNumber: 1
+    });
+    await setDoc(doc(db, "employeeMonthlyCycles", monthId), {
+      performanceMonth: monthId, status: "Approved"
     });
     await setDoc(doc(db, "employeeScoreCorrections", correctionId), {
       sourceType: "quality", sourceRecordId: "quality-issue-revision", performanceMonth: monthId, employeeIds: [employeeId],
