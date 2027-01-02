@@ -187,3 +187,17 @@ Additional development-branch changes:
 Emulator coverage has been added for valid/invalid correction creation, one-at-a-time approval, out-of-list employee rejection, rejection after progress, premature final approval, index reservation, index hijacking, deletion while still referenced, and atomic number replacement.
 
 The first S3 Emulator run exposed an undefined-field access on the first progress step; the rule expression has been corrected to handle records that do not yet contain progress arrays. The latest Emulator runs for the corrected S3 and combined S3/S4 test set are pending. These findings are not marked closed until those runs pass.
+
+
+### S3 and S4 validation result
+
+The corrected score-correction and employee-number index test suite completed successfully in GitHub Actions after the first-progress-step rule fix:
+- Incremental correction approval and completion-state checks passed.
+- Rejection after partial progress was denied as intended.
+- Invalid employee attribution and premature final approval were denied.
+- Employee number reservation, anti-hijack, referenced-index protection, and atomic replacement tests passed.
+- Calculation/profile model unit tests also passed on the same development line.
+
+### S5 — award-source validation in progress
+
+Award creation has now been narrowed to the approval transaction: the award must match the Approved cycle's Gold/Silver winner, the corresponding approved monthly performance snapshot and score, and the employee profile. The award ID, creator, star value, and audit link are also checked. Emulator tests cover valid Gold creation, a non-winner, and an unapproved performance snapshot. The new S5 Emulator run is pending; S5 is not yet marked closed.
