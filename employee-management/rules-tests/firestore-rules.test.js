@@ -239,3 +239,84 @@ test("management can create a performance record while its month remains editabl
 
   await assertSucceeds(batch.commit());
 });
+
+
+async function seedApprovedCycle(monthId) {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), "employeeMonthlyCycles", monthId), {
+      performanceMonth: monthId,
+      status: "Approved",
+      weightsSnapshot: { hoursSold: 20, efficiency: 10 },
+      standardDailyHoursSnapshot: 8,
+      approvedAt: "2027-01-02T05:00:00.000Z",
+      approvedBy: "owner-uid",
+      goldWinner: "employee-1",
+      silverWinner: "employee-2",
+      approvedRanking: [],
+      createdAt: "2027-01-01T05:00:00.000Z",
+      createdBy: "owner-uid"
+    });
+  });
+}
+
+function ownerAudit(targetId, auditId, action, after) {
+  return {
+    targetCollection: "employeeMonthlyCycles",
+    targetId,
+    action,
+    actorUid: "owner-uid",
+    actorName: "Management",
+    timestamp: "2027-01-02T06:00:00.000Z",
+    before: null,
+    after
+  };
+}
+
+test("publishing an approved cycle may change publication metadata only", async () => {
+  const monthId = "2026-11";
+  await seedApprovedCycle(monthId);
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const auditId = "audit-cycle-published";
+  const update = {
+    status: "Published",
+    publishedAt: "2027-01-02T06:00:00.000Z",
+    publishedBy: "owner-uid",
+    updatedAt: "2027-01-02T06:00:00.000Z",
+    updatedBy: "owner-uid",
+    lastAuditId: auditId
+  };
+  const batch = writeBatch(db);
+  batch.update(doc(db, "employeeMonthlyCycles", monthId), update);
+  batch.set(doc(db, "employeeAuditLogs", auditId),
+    ownerAudit(monthId, auditId, "monthly-cycle-published", update));
+
+  await assertSucceeds(batch.commit());
+});
+
+test("publishing an approved cycle cannot alter its scoring snapshot", async () => {
+  const monthId = "2026-10";
+  await seedApprovedCycle(monthId);
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  const auditId = "audit-cycle-tamper";
+  const update = {
+    status: "Published",
+    publishedAt: "2027-01-02T06:00:00.000Z",
+    publishedBy: "owner-uid",
+    updatedAt: "2027-01-02T06:00:00.000Z",
+    updatedBy: "owner-uid",
+    lastAuditId: auditId,
+    weightsSnapshot: { hoursSold: 100 }
+  };
+  const batch = writeBatch(db);
+  batch.update(doc(db, "employeeMonthlyCycles", monthId), update);
+  batch.set(doc(db, "employeeAuditLogs", auditId),
+    ownerAudit(monthId, auditId, "monthly-cycle-published", update));
+
+  await assertFails(batch.commit());
+});
