@@ -794,3 +794,34 @@ test("an award cannot be created against an unapproved performance snapshot", as
     awardAudit(awardId, award));
   await assertFails(batch.commit());
 });
+
+
+test("management cannot create an audit record with an unknown action", async () => {
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  await assertFails(setDoc(doc(db, "employeeAuditLogs", "audit-unknown-action"), {
+    targetCollection: "employeeProfiles",
+    targetId: "employee-1",
+    action: "unapproved-arbitrary-action",
+    actorUid: "owner-uid",
+    actorName: "Management",
+    timestamp: "2027-01-02T06:00:00.000Z"
+  }));
+});
+
+test("management cannot create an orphan audit without its target record", async () => {
+  const db = testEnv.authenticatedContext("owner-uid", {
+    email: "krishanthadasun79@gmail.com",
+    email_verified: true
+  }).firestore();
+  await assertFails(setDoc(doc(db, "employeeAuditLogs", "audit-orphan"), {
+    targetCollection: "employeeProfiles",
+    targetId: "missing-profile",
+    action: "profile-created",
+    actorUid: "owner-uid",
+    actorName: "Management",
+    timestamp: "2027-01-02T06:00:00.000Z"
+  }));
+});
