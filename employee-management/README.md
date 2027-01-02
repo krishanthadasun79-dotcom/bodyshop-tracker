@@ -34,7 +34,7 @@ The calculation and profile model do not require third-party packages.
 
 The new Firestore collections and rules are only represented in the development branch. No live collection or production rule has been created or changed. The page will not save profiles until the additive rules are reviewed and deployed.
 
-The repository currently has a Hosting configuration mismatch: `firebase.json` points to a `public/` directory, but the tracked repository contains the Tracker app at its root and no tracked `public/` directory. Resolve the actual deployment source before any Hosting deployment. Do not change the production configuration based on an assumption.
+Firebase Hosting delivery is now configured in `.github/workflows/firebase-hosting-main.yml`: the workflow stages `employee-management.html` and its two runtime dependencies (`employee-management/profile-model.js` and `employee-management/engine.js`) into `public/` before deploying. The live Hosting deployment completed successfully after PR #4 was merged. This confirms file delivery, not end-to-end browser or Firestore write functionality.
 
 ## Front Office quality reporting
 
