@@ -28,13 +28,55 @@ service cloud.firestore {
           && get(cyclePath).data.status != "Published");
     }
 
+    function employeeAuditActionAllowed(targetCollection, action) {
+      return (
+        targetCollection == "employeeProfiles"
+          && action in ["profile-created", "profile-updated", "approved-score-and-award-summary-updated", "latest-approved-score-corrected"]
+      ) || (
+        targetCollection == "employeeProfilePhotos"
+          && action == "profile-photo-updated"
+      ) || (
+        targetCollection == "employeeAttendanceRecords"
+          && action in ["attendance-inputs-created", "attendance-inputs-updated", "approved-month-performance-corrected"]
+      ) || (
+        targetCollection == "employeeMonthlyPerformance"
+          && action in ["monthly-performance-calculated", "monthly-performance-recalculated", "monthly-performance-approved", "approved-month-performance-corrected"]
+      ) || (
+        targetCollection == "employeeMonthlyCycles"
+          && action in ["monthly-cycle-created", "monthly-cycle-recalculated", "monthly-cycle-approved", "monthly-cycle-published"]
+      ) || (
+        targetCollection == "employeeScoringSettings"
+          && action == "scoring-settings-created"
+      ) || (
+        targetCollection == "employeeAwards"
+          && action == "monthly-award-created"
+      ) || (
+        targetCollection == "employeeQualityIssues"
+          && action in ["quality-issue-created", "quality-issue-updated", "quality-issue-verified", "quality-issue-rejected", "quality-score-correction-approved", "quality-score-correction-rejected"]
+      ) || (
+        targetCollection == "employeeJobRecords"
+          && action in ["job-snapshot-created", "delay-assessment-reviewed", "delay-score-correction-approved", "delay-score-correction-rejected"]
+      ) || (
+        targetCollection == "employeeDelayAttributions"
+          && action in ["delay-attribution-created", "delay-score-correction-approved"]
+      ) || (
+        targetCollection == "employeeScoreCorrections"
+          && action in ["score-correction-requested", "score-correction-employee-approved", "score-correction-rejected"]
+      ) || (
+        targetCollection == "employeeUnauthorizedLeave"
+          && action in ["unauthorized-absence-recorded", "absence-score-correction-approved", "absence-score-correction-rejected"]
+      );
+    }
+
     function hasEmployeeAudit(targetCollection, targetId) {
       return request.resource.data.lastAuditId is string
         && !exists(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId))
         && existsAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId))
         && getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.targetCollection == targetCollection
         && getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.targetId == targetId
-        && getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.actorUid == request.auth.uid;
+        && getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.actorUid == request.auth.uid
+        && employeeAuditActionAllowed(targetCollection,
+          getAfter(/databases/$(database)/documents/employeeAuditLogs/$(request.resource.data.lastAuditId)).data.action);
     }
 
     match /employeeProfiles/{employeeId} {
@@ -95,12 +137,17 @@ service cloud.firestore {
 
     match /employeeAuditLogs/{auditId} {
       allow read: if isOwner();
-      allow create: if isOwner()
+      allow create: if (
+        isOwner()
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.targetCollection is string
         && request.resource.data.targetId is string
         && request.resource.data.action is string
-        || isFrontDesk()
+        && employeeAuditActionAllowed(request.resource.data.targetCollection, request.resource.data.action)
+        && existsAfter(/databases/$(database)/documents/$(request.resource.data.targetCollection)/$(request.resource.data.targetId))
+        && getAfter(/databases/$(database)/documents/$(request.resource.data.targetCollection)/$(request.resource.data.targetId)).data.lastAuditId == auditId
+      ) || (
+        isFrontDesk()
         && request.resource.data.keys().hasOnly([
           "targetCollection", "targetId", "action", "actorUid", "actorName",
           "timestamp", "before", "after"
@@ -108,7 +155,10 @@ service cloud.firestore {
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.targetCollection == "employeeQualityIssues"
         && request.resource.data.targetId is string
-        && request.resource.data.action in ["quality-issue-created", "quality-issue-updated"];
+        && request.resource.data.action in ["quality-issue-created", "quality-issue-updated"]
+        && existsAfter(/databases/$(database)/documents/employeeQualityIssues/$(request.resource.data.targetId))
+        && getAfter(/databases/$(database)/documents/employeeQualityIssues/$(request.resource.data.targetId)).data.lastAuditId == auditId
+      );
       allow update, delete: if false;
     }
 
