@@ -203,9 +203,23 @@ service cloud.firestore {
         && hasEmployeeAudit("employeeMonthlyCycles", monthId)
         && (
           (resource.data.status in ["Pending Inputs", "Ready for Review"]
-            && request.resource.data.status in ["Pending Inputs", "Ready for Review"])
-          || (resource.data.status == "Ready for Review" && request.resource.data.status == "Approved")
-          || (resource.data.status == "Approved" && request.resource.data.status == "Published")
+            && request.resource.data.status in ["Pending Inputs", "Ready for Review"]
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "status", "inputWindowStart", "inputWindowEnd", "weightsSnapshot",
+              "standardDailyHoursSnapshot", "settingsId", "thresholdsVersion",
+              "calculatedAt", "revisionNumber", "updatedAt", "updatedBy", "lastAuditId"
+            ]))
+          || (resource.data.status == "Ready for Review"
+            && request.resource.data.status == "Approved"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "status", "approvedAt", "approvedBy", "goldWinner", "silverWinner",
+              "approvedRanking", "updatedAt", "updatedBy", "lastAuditId"
+            ]))
+          || (resource.data.status == "Approved"
+            && request.resource.data.status == "Published"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "status", "publishedAt", "publishedBy", "updatedAt", "updatedBy", "lastAuditId"
+            ]))
         );
       allow delete: if false;
     }
