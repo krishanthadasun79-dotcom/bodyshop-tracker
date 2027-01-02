@@ -284,15 +284,6 @@ function renderWorkersOverview(){
  const totalOff=roster.reduce((n,e)=>n+new Set(trackerKeysForRosterEntry(e).flatMap(k=>trackerDateValues(trackerData.workerOffDays,k,month))).size,0);
  status("workersOverviewStatus",roster.length+" roster employees · "+totalLeave+" approved leave-date entries · "+totalOff+" OFF-date entries. Changes are saved to the existing Tracker ownerData with revision checks.","success");
 }
-async function updateTrackerAvailability(change){
- const latest=await ownerDataRepository.read();
- const result=await ownerDataRepository.update(change.patch,latest.revision);
- trackerData=result.data;trackerRevision=result.revision;
- renderWorkersOverview();
- return result;
-}
-function cloneAvailabilityMap(map){return WorkerAvailabilityModel.cloneMap(map)}
-function normaliseWorkerDateList(values){return WorkerAvailabilityModel.normaliseDateList(values)}
 async function saveWorkerAvailability(){
  const selected=$("workerAvailabilityEmployee").value,type=$("workerAvailabilityType").value,month=$("workersOverviewMonth").value;
  const dates=[...$("workerAvailabilityDateGrid").querySelectorAll("[data-worker-date]:checked")].map(input=>input.value);
