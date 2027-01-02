@@ -63,6 +63,9 @@ button.secondary:hover{background:#f3d7e5}
 .worker-saved-date{display:inline-flex;align-items:center;gap:4px;margin:3px;padding:3px 6px;border-radius:7px;background:#f8e5ef;color:#8f174f;font-size:11px}
 .worker-saved-date.off{background:#f1eaf0;color:#675766}
 .worker-saved-date button{padding:0 4px;background:transparent;color:inherit;box-shadow:none;font-size:15px}
+.worker-date-option.has-unauthorized{border-color:#dc2626;background:#fff0f3}
+.worker-unauthorized-flag{font-size:9px;line-height:1;color:#fff;background:#dc2626;border-radius:4px;padding:2px 4px;font-weight:900}
+.worker-date-option:has(input:checked).has-unauthorized{box-shadow:inset 0 0 0 1px #dc2626}
 @media(max-width:600px){.worker-capacity-row{flex-wrap:wrap}.worker-capacity-row .worker-capacity-label{flex-basis:100%}}
 </style>
 </head>
@@ -188,7 +191,7 @@ const esc=value=>String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;
 const defaultCategoryDefinitions=()=>Object.entries({technician:"Technician",panelbeater:"Panel beater",painter:"Painter",detailer:"Detailer",tirealignment:"Tire / Wheel alignment"}).map(([key,label])=>({key,label,active:true}));
 let categoryDefinitions=defaultCategoryDefinitions();
 let trackerRevision=0;
-let user=null,roster=[],profiles=[],photos={},qualityIssues=[],corrections=[],jobRecords=[],delayAttributions=[],selectedRoster=null,selectedProfile=null,selectedQualityIssue=null,selectedDelayJob=null,selectedCorrection=null,existingPhotoUrl="",photoData=null,trackerData=null,monthlyCycle=null,monthlySettings=null,monthlyAttendance=[],monthlyPerformance=[],monthlyUnauthorized=[],monthlyCalculations=[],monthlyInputsDirty=false;
+let user=null,roster=[],profiles=[],photos={},qualityIssues=[],corrections=[],jobRecords=[],delayAttributions=[],selectedRoster=null,selectedProfile=null,selectedQualityIssue=null,selectedDelayJob=null,selectedCorrection=null,existingPhotoUrl="",photoData=null,trackerData=null,monthlyCycle=null,monthlySettings=null,monthlyAttendance=[],monthlyPerformance=[],monthlyUnauthorized=[],workersUnauthorized=[],workersUnauthorizedMonth="",monthlyCalculations=[],monthlyInputsDirty=false;
 function status(id,message,type){const el=$(id);el.textContent=message;el.classList.remove("hidden","error","success");if(type)el.classList.add(type)}
 function clearStatus(id){$(id).classList.add("hidden")}
 function profileFor(entry){const keys=new Set(entry.identityKeys||[]);const matches=profiles.filter(p=>(p.identityKeys||[]).some(k=>keys.has(k)));return matches.length===1?matches[0]:null}
@@ -215,6 +218,12 @@ function availabilityKeysForSelection(){
  const entry=roster.find(item=>item.identityKey===selected);
  return entry?trackerActiveKeysForRosterEntry(entry):[];
 }
+async function loadWorkersUnauthorizedForMonth(month){
+ if(workersUnauthorizedMonth===month)return;
+ const snapshot=await unauthorizedRef.where("performanceMonth","==",month).get();
+ workersUnauthorized=snapshot.docs.map(doc=>({id:doc.id,...doc.data()}));
+ workersUnauthorizedMonth=month;
+}
 function renderWorkerAvailabilityDateGrid(){
  const grid=$("workerAvailabilityDateGrid"),month=$("workersOverviewMonth").value;
  if(!grid)return;
@@ -223,10 +232,12 @@ function renderWorkerAvailabilityDateGrid(){
  const selected=$("workerAvailabilityEmployee").value,type=$("workerAvailabilityType").value;
  const keys=availabilityKeysForSelection(),map=type==="OFF"?trackerData?.workerOffDays:trackerData?.workerLeaveDays;
  const saved=selected&&selected!=="*"?new Set([...new Set(keys.flatMap(key=>trackerDateValues(map,key,month))) ]):new Set();
+ const entry=roster.find(item=>item.identityKey===selected),employeeId=entry?profileFor(entry)?.employeeId:null;
+ const unauthorized=new Set(workersUnauthorized.filter(item=>employeeId&&item.employeeId===employeeId&&item.status!=="Voided"&&String(item.date||"").startsWith(month+"-")).map(item=>item.date));
  const weekdays=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
  grid.innerHTML=weekdays.map(day=>'<div class="worker-date-heading">'+day+'</div>').join("")+
   Array.from({length:offset},()=>"<span></span>").join("")+
-  Array.from({length:days},(_,index)=>{const day=index+1,date=month+"-"+String(day).padStart(2,"0");return '<label class="worker-date-option"><input type="checkbox" value="'+date+'" data-worker-date '+(saved.has(date)?"checked":"")+"><span>"+day+"</span></label>"}).join("");
+  Array.from({length:days},(_,index)=>{const day=index+1,date=month+"-"+String(day).padStart(2,"0"),absent=unauthorized.has(date);return '<label class="worker-date-option '+(absent?"has-unauthorized":"")+'" '+(absent?'title="Unauthorized absenteeism recorded; this does not change Tracker availability"':"")+'><input type="checkbox" value="'+date+'" data-worker-date '+(saved.has(date)?"checked":"")+"><span>"+day+"</span>"+(absent?'<small class="worker-unauthorized-flag">A</small>':"")+"</label>"}).join("");
  $("workerAvailabilitySelectedCount").textContent=grid.querySelectorAll("[data-worker-date]:checked").length+" dates selected";
 }
 function renderWorkerAvailabilitySavedList(){
@@ -260,7 +271,7 @@ function renderWorkersOverview(){
   const keys=trackerKeysForRosterEntry(entry),leave=[...new Set(keys.flatMap(key=>trackerDateValues(trackerData.workerLeaveDays,key,month)))].sort();
   const off=[...new Set(keys.flatMap(key=>trackerDateValues(trackerData.workerOffDays,key,month)))].sort();
   const employeeProfile=profileFor(entry),employeeId=employeeProfile?.employeeId;
-  const unauthorized=[...new Set(monthlyUnauthorized.filter(item=>employeeId&&item.employeeId===employeeId&&item.status!=="Voided"&&String(item.date||"").startsWith(month+"-")).map(item=>item.date))].sort();
+  const unauthorized=[...new Set(workersUnauthorized.filter(item=>employeeId&&item.employeeId===employeeId&&item.status!=="Voided"&&String(item.date||"").startsWith(month+"-")).map(item=>item.date))].sort();
   const capacity=trackerActiveKeysForRosterEntry(entry).map(key=>({key,value:trackerData.workerCapacities?.[key]})).filter(x=>Number.isInteger(x.value)&&x.value>0);
   const cats=(entry.jobCategories||[]).map(categoryLabel).join(" · ")||"—";
   const dateList=(dates,kind)=>dates.length?'<div class="workers-date-list '+kind+'">'+dates.map(date=>'<span>'+esc(date.slice(-2))+'</span>').join("")+'</div>':'<span class="workers-empty">None recorded</span>';
@@ -1276,7 +1287,7 @@ auth.onAuthStateChanged(async current=>{
   await loadData();
   const previous=new Date();previous.setDate(1);previous.setMonth(previous.getMonth()-1);
   const month=previous.getFullYear()+"-"+String(previous.getMonth()+1).padStart(2,"0");
-  $("performanceMonth").value=month;$("settingsEffectiveFrom").value=month;const workersMonth=new Date();$("workersOverviewMonth").value=workersMonth.getFullYear()+"-"+String(workersMonth.getMonth()+1).padStart(2,"0");renderWorkersOverview();
+  $("performanceMonth").value=month;$("settingsEffectiveFrom").value=month;const workersMonth=new Date(),workersMonthKey=workersMonth.getFullYear()+"-"+String(workersMonth.getMonth()+1).padStart(2,"0");$("workersOverviewMonth").value=workersMonthKey;await loadWorkersUnauthorizedForMonth(workersMonthKey);renderWorkersOverview();
   await loadMonthData();
  }catch(err){status("pageStatus",err.message,"error")}
 });
@@ -1326,7 +1337,7 @@ $("qualityManagementList").addEventListener("click",e=>{
  $("publishMonthlyBtn").addEventListener("click",publishMonthlyResults);
  $("addUnauthorizedAbsenceBtn").addEventListener("click",saveUnauthorizedAbsence);
 $("profileForm").addEventListener("submit",saveProfile);
-$("refreshBtn").addEventListener("click",()=>loadData().catch(err=>status("pageStatus",err.message,"error")));$("workersOverviewMonth").addEventListener("change",()=>{renderWorkersOverview()});
+$("refreshBtn").addEventListener("click",()=>loadData().catch(err=>status("pageStatus",err.message,"error")));$("workersOverviewMonth").addEventListener("change",async()=>{try{await loadWorkersUnauthorizedForMonth($("workersOverviewMonth").value);renderWorkersOverview()}catch(err){status("workersOverviewStatus",err.message||"Could not load unauthorized absence dates.","error")}});
 $("workerAvailabilityEmployee").addEventListener("change",()=>{renderWorkerAvailabilityDateGrid();renderWorkerAvailabilitySavedList()});
 $("workerAvailabilityType").addEventListener("change",()=>{renderWorkerAvailabilityDateGrid();renderWorkerAvailabilitySavedList()});
 $("workerAvailabilityDateGrid").addEventListener("change",event=>{if(event.target.matches("[data-worker-date]"))$("workerAvailabilitySelectedCount").textContent=$("workerAvailabilityDateGrid").querySelectorAll("[data-worker-date]:checked").length+" dates selected"});
