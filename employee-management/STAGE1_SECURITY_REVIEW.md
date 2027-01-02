@@ -126,3 +126,18 @@ Added `.github/workflows/employee-management-tests.yml`, a Node 20 GitHub Action
 ### CI execution confirmation — corrected test commit
 
 The corrected development commit `3d12080475131e49b787e0c4d05df9c375541d06` was checked against its GitHub Actions push run (`53252198833`). The workflow **Employee Management unit tests** completed with conclusion **success**. The Node test step passed; this confirms the current unit-test workflow only, not Firestore Security Rules. Firestore Emulator rule tests and the S1–S6 hardening work remain outstanding. No production deployment or live data change was made.
+
+### Transaction inventory — matched against current management UI
+
+A source-level inventory of the current `employee-management.html` write paths was completed on the development branch. This inventory is a basis for rules-test cases; it is not a claim that the current rules enforce every relationship.
+
+- **Profile and employee-number transaction:** reads the profile, requested number index and (when changing numbers) old index; may delete the old index; writes the new index, profile, profile audit and optional photo/photo audit atomically.
+- **Monthly input batch:** writes attendance and monthly performance records with separate audit entries, and writes the monthly cycle plus its audit. The performance create path currently has no month-editability check in rules, unlike the update path.
+- **Monthly approval batch:** updates approved performance snapshots, creates award records, updates employee profile award summaries, and changes the monthly cycle to Approved, with audit records for each affected document.
+- **Publication batch:** updates the cycle's Published status and publication metadata with a matching audit entry.
+- **Delay review transaction:** updates the job snapshot, creates per-employee delay attributions and audits, and may create a score-correction request and audit for an already approved month.
+- **Quality verification transaction:** updates the quality issue and audit; for an approved or published original delivery month it also creates a pending score-correction request and audit.
+- **Correction approval batch:** updates the applicable source record/attribution, creates a new monthly performance revision rather than rewriting the approved snapshot, updates the employee's latest approved summary, and advances correction progress, with audit records.
+- **Correction rejection batch:** updates the source record's correction state and the correction request's review state, with audit records.
+
+The rules review must preserve these atomic write groupings and the incremental per-employee correction workflow. The existing generic audit helper checks target collection, target ID and actor linkage, but it does not yet validate operation-specific action names or the before/after payload. The current award create rule also does not validate its source performance and cycle state. No rule changes were made as part of this inventory.
