@@ -231,3 +231,17 @@ Ordinary new performance records remain blocked for closed months. A correspondi
 ### Audit test adjustment
 
 The first audit-link implementation attempted to construct a Firestore document path from a dynamic collection field, which the Emulator rejected. It has been replaced with explicit, collection-specific target checks. The audit allowlist and orphan-audit tests remain in place; the revised Emulator run is pending.
+
+
+### S6 validation result — 2 January 2027
+
+The complete Firestore Emulator suite has now passed on development commit `54edbe46e93b691c6384cea66c2756340d5e5cbc`:
+- **31 tests passed; 0 failed.**
+- The previously failing approved-month correction revision test now passes.
+- Its negative counterpart, which denies a revision without a matching approved employee correction step, also passes.
+- Audit records remain create-only and the management audit action allowlist is enforced with collection-specific target linkage.
+- The linked audit document is resolved once per target validation, and the audit ID type is checked before lookup. This avoids repeated reads while retaining the bidirectional audit/target reference.
+
+The separate Employee Management calculation/profile model workflow also completed successfully on the same commit.
+
+**Stage 1 disposition:** the S1–S6 rule-hardening items now have implementation and Emulator validation evidence. Stage 1 is ready for a broader integration review, not production release. Remaining checks include a final end-to-end review of all current UI write paths against the rule allowlist, verification of Front Desk account permissions and wall read-only data access, and regression checks against the existing Tracker and Front Office applications. No production rules, live data, main branch, Hosting deployment, or PR merge has been changed.
