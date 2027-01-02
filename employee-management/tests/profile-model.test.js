@@ -39,7 +39,10 @@ test("profile validation requires unique company employee number and explicit wa
     wallVisibility: true,
     identityKeys: ["detailer|Sathya"]
   };
-  assert.equal(profiles.validateProfile(profile, []).valid, true);\n  assert.equal(profiles.validAnimationPath("/employee-media/employee-104.mp4"), true);\n  assert.equal(profiles.validAnimationPath("https://example.com/employee.mp4"), false);\n  assert.equal(profiles.validAnimationPath("javascript:alert(1)"), false);
+  assert.equal(profiles.validateProfile(profile, []).valid, true);
+  assert.equal(profiles.validAnimationPath("/employee-media/employee-104.mp4"), true);
+  assert.equal(profiles.validAnimationPath("https://example.com/employee.mp4"), false);
+  assert.equal(profiles.validAnimationPath("javascript:alert(1)"), false);
   const duplicate = profiles.validateProfile(profile, [
     { employeeId: "employee-2", employeeNumber: "a-104" }
   ]);
