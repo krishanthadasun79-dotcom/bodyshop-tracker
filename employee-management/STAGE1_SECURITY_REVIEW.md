@@ -61,7 +61,7 @@ The shared audit helper currently verifies the audit document's target collectio
 
 ## Hosting configuration note
 
-The Tracker development branch has `firebase.json` configured with `public` as the Hosting directory, while the tracked application entry points are at repository root and there is no tracked `public/` directory. This mismatch must be resolved only after confirming the intended deployment layout and existing Hosting target. No Hosting configuration has been changed.
+The Tracker development branch has `firebase.json` configured with `public` as the Hosting directory. The tracked GitHub Actions deployment workflow creates `public/` at build time and copies the root application entry points and wall page into it before deploying. Therefore, the configured CI deployment path is internally consistent. A direct local Firebase CLI deployment from a fresh checkout may still require running the same preparation step first; do not change Hosting configuration to address that local workflow. No Hosting configuration has been changed.
 
 The Front Office development branch uses `public/` and its application entry point is `public/index.html`; its current Hosting layout is internally consistent.
 
@@ -101,3 +101,13 @@ The original baseline above records the commit that was first inspected. This fo
 Do not patch Firestore rules by broadening access or by guessing at incomplete transaction schemas. The next safe step is to map every write path and its complete document shape, then implement narrowly scoped rule helpers and automated emulator tests together. In particular, retain immutable approved performance documents and correction revisions, enforce number-index/profile consistency, and verify award sources against approved cycle/performance records.
 
 **Stage 1 remains open.** No Firestore rules, application code, live data, Hosting configuration or production branch were changed during this follow-up inspection.
+
+### Hosting workflow verification correction
+
+The earlier note that the Tracker Hosting directory was unresolved is narrowed after inspecting `.github/workflows/firebase-hosting-main.yml`: the workflow explicitly creates `public/` and copies the root app files into it before the live Hosting action. The repository's configured GitHub Actions deployment path is therefore consistent with `firebase.json`. The only remaining operational note is that a fresh local checkout does not contain the generated `public/` directory until the workflow's preparation commands are run. This is not a reason to modify Hosting configuration.
+
+The Front Office workflow separately deploys the `frontoffice` Hosting target from its `public/` directory. Its development rules-addition file is a documented additive snippet and correctly points to the Tracker repository's Employee Management rules as the source of truth; it must not be deployed as a separate competing rules file.
+
+### PR scope note
+
+The open PR #3 targets `main` from `employee-management-development`. At the latest comparison it is 109 commits ahead and 0 behind, with the feature branch's changes represented in the PR. This is recorded for review context only; the PR remains unmerged.
