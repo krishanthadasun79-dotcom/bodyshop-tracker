@@ -6,12 +6,14 @@ on:
       - employee-management-development
     paths:
       - "employee-management/**"
+      - "employee-management.html"
       - ".github/workflows/employee-management-tests.yml"
   pull_request:
     branches:
       - main
     paths:
       - "employee-management/**"
+      - "employee-management.html"
       - ".github/workflows/employee-management-tests.yml"
   workflow_dispatch:
 

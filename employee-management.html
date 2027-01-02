@@ -370,19 +370,46 @@ $("profilePhoto").addEventListener("change",async()=>{
 });
 async function loadData(){
  status("pageStatus","Reading the current Tracker roster and employee profiles…");
- const results=await Promise.all([trackerRef.get(),profilesRef.get(),photosRef.get(),qualityRef.orderBy("reportedAt","desc").get(),correctionsRef.get(),jobRecordsRef.get(),delayRef.get()]);
- if(!results[0].exists)throw new Error("The Tracker owner data document was not found.");
- trackerData=results[0].data();trackerRevision=OwnerDataRepository.revisionOf(trackerData);roster=EmployeeManagementProfiles.collectRosterEmployees(trackerData.workers||{});
- profiles=results[1].docs.map(d=>({employeeId:d.id,...d.data()}));photos={};
- results[2].docs.forEach(d=>photos[d.id]=d.data());
- qualityIssues=results[3].docs.map(d=>({id:d.id,...d.data()}));
- corrections=results[4].docs.map(d=>({id:d.id,...d.data()}));
- jobRecords=results[5].docs.map(d=>({id:d.id,...d.data()}));
- delayAttributions=results[6].docs.map(d=>({id:d.id,...d.data()}));
- workersUnauthorizedMonth="";const workersMonthKey=$("workersOverviewMonth")?.value;if(workersMonthKey)await loadWorkersUnauthorizedForMonth(workersMonthKey);
+ // Load the existing Tracker document first. Worker leave, OFF and capacity
+ // are stored here and must remain usable even if new Employee Management
+ // collections have not yet been granted in the live Firestore rules.
+ const trackerSnapshot=await trackerRef.get();
+ if(!trackerSnapshot.exists)throw new Error("The Tracker owner data document was not found.");
+ trackerData=trackerSnapshot.data();
+ trackerRevision=OwnerDataRepository.revisionOf(trackerData);
+ roster=EmployeeManagementProfiles.collectRosterEmployees(trackerData.workers||{});
+ const workersMonthKey=$("workersOverviewMonth")?.value||"";
+ let unauthorizedReadError=null;
+ workersUnauthorized=[];workersUnauthorizedMonth="";
+ if(workersMonthKey){
+  try{await loadWorkersUnauthorizedForMonth(workersMonthKey)}
+  catch(err){unauthorizedReadError=err;workersUnauthorized=[];workersUnauthorizedMonth=workersMonthKey}
+ }
+ renderWorkersOverview();
+ if(unauthorizedReadError){
+  status("workersOverviewStatus","Tracker leave, OFF and capacity loaded. Unauthorized-absence markers are unavailable because the live Firestore rules have not granted Employee Management collection access.","error");
+ }
+ // Employee directory and performance collections are loaded separately from
+ // Tracker availability so a rules deployment gap cannot leave Workers stuck
+ // on its initial Loading state.
+ try{
+  const results=await Promise.all([profilesRef.get(),photosRef.get(),qualityRef.orderBy("reportedAt","desc").get(),correctionsRef.get(),jobRecordsRef.get(),delayRef.get()]);
+  profiles=results[0].docs.map(d=>({employeeId:d.id,...d.data()}));photos={};
+  results[1].docs.forEach(d=>photos[d.id]=d.data());
+  qualityIssues=results[2].docs.map(d=>({id:d.id,...d.data()}));
+  corrections=results[3].docs.map(d=>({id:d.id,...d.data()}));
+  jobRecords=results[4].docs.map(d=>({id:d.id,...d.data()}));
+  delayAttributions=results[5].docs.map(d=>({id:d.id,...d.data()}));
+ }catch(err){
+  profiles=[];photos={};qualityIssues=[];corrections=[];jobRecords=[];delayAttributions=[];
+  renderRoster();
+  status("pageStatus","Tracker worker availability loaded, but the Employee Directory and performance records are blocked by Firestore permissions. The reviewed Employee Management rules must be deployed to the live Firebase project. "+(err.message||""),"error");
+  return false;
+ }
  renderRoster();renderWorkersOverview();renderQualityIssues();renderCorrections();renderJobRecords();renderDelayReviews();
  status("pageStatus",roster.length+" current Tracker employees · "+profiles.length+" saved employee profiles. Worker availability and capacity edits use the Tracker revision-safe repository.","success");
  renderQualityManagementStatus();
+ return true;
 }
 let settingsDirty=false;
 function defaultWeights(){return Object.assign({},EmployeeManagementEngine.DEFAULT_WEIGHTS)}
@@ -1276,11 +1303,13 @@ auth.onAuthStateChanged(async current=>{
  if(String(current.email||"").toLowerCase()!==OWNER_EMAIL){await auth.signOut();status("loginStatus","This page is restricted to the Tracker owner account.","error");return}
  user=current;$("loginPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");
  try{
-  await loadData();
   const previous=new Date();previous.setDate(1);previous.setMonth(previous.getMonth()-1);
   const month=previous.getFullYear()+"-"+String(previous.getMonth()+1).padStart(2,"0");
-  $("performanceMonth").value=month;$("settingsEffectiveFrom").value=month;const workersMonth=new Date(),workersMonthKey=workersMonth.getFullYear()+"-"+String(workersMonth.getMonth()+1).padStart(2,"0");$("workersOverviewMonth").value=workersMonthKey;await loadWorkersUnauthorizedForMonth(workersMonthKey);renderWorkersOverview();
-  await loadMonthData();
+  $("performanceMonth").value=month;$("settingsEffectiveFrom").value=month;
+  const workersMonth=new Date(),workersMonthKey=workersMonth.getFullYear()+"-"+String(workersMonth.getMonth()+1).padStart(2,"0");
+  $("workersOverviewMonth").value=workersMonthKey;
+  const employeeCollectionsReady=await loadData();
+  if(employeeCollectionsReady)await loadMonthData();
  }catch(err){status("pageStatus",err.message,"error")}
 });
 $("rosterList").addEventListener("click",e=>{
