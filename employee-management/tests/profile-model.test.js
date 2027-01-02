@@ -39,7 +39,7 @@ test("profile validation requires unique company employee number and explicit wa
     wallVisibility: true,
     identityKeys: ["detailer|Sathya"]
   };
-  assert.equal(profiles.validateProfile(profile, []).valid, true);
+  assert.equal(profiles.validateProfile(profile, []).valid, true);\n  assert.equal(profiles.validAnimationPath("/employee-media/employee-104.mp4"), true);\n  assert.equal(profiles.validAnimationPath("https://example.com/employee.mp4"), false);\n  assert.equal(profiles.validAnimationPath("javascript:alert(1)"), false);
   const duplicate = profiles.validateProfile(profile, [
     { employeeId: "employee-2", employeeNumber: "a-104" }
   ]);
@@ -60,7 +60,7 @@ test("profile record keeps permanent ID and only approved profile fields", () =>
   }, "employee-permanent-1", "2027-01-01T00:00:00.000Z");
   assert.equal(record.employeeId, "employee-permanent-1");
   assert.equal(record.wallVisibility, false);
-  assert.equal(record.photoDocumentId, null);
+  assert.equal(record.photoDocumentId, null);\n  assert.equal(record.animationUrl, "/employee-media/sathya-gold.mp4");
   assert.equal("dateOfBirth" in record, false);
   assert.equal("employmentStatus" in record, false);
 });
